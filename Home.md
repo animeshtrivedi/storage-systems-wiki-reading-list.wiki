@@ -2,6 +2,6 @@
 
 [[qemu-setup-commands]]
 
-[[storage-benchmarking]]
+[[systems-storage-benchmarking]]
 
 [[misc]] 
