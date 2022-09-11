@@ -9,11 +9,13 @@ This section gives a small overview of the most important features.
 Media in Zotero can be organized in a folder structure.
 Folders are referred to as 'collections' in Zotero and can be arbitrarily nested. The folders contain the items added, which can also be moved and duplicated per the users wishes.
 All items in zotero can be accompanied by a copy of the media they are indexing. For papers this means a pdf copy of said paper, webpages can be accompanied by a snapshot of the webpage, and this holds for more media types, but these should be the most important.
+![Nested collections](https://i.imgur.com/ST5cUiz.png)
 
 ## Indexing
 Items in Zotero are supplemented by information useful for searching and referencing.
 The information fields can be manually altered or corrected, and also fields can be added if necessary. The fields can also differ between media types,
 meaning that a 'journal article' has different fields compared to a 'newspaper article'.
+![Information fields](https://i.imgur.com/w5SPuYX.png)
 
 ## Annotating
 Items can contain more than just a copy of the media they represent (e.g a pdf copy of a paper). They can also contain a notes file which can be useful to quickly mark
@@ -21,6 +23,8 @@ certain items.
 
 Since version 6 of Zotero this has been greatly expanded upon. Pdf's can now be opened directly in Zotero and the viewer now also provides a multitude of marking and annotating tools to the user.
 Text can now be highlighted and annotated, screenshots can be made, and postit notes can be added.
+![Highlighted text](https://i.imgur.com/8S7AHLR.png)
+![Highlight overview](https://i.imgur.com/x5pbSEx.png)
 
 This is made even better with the new Zotero app for IOS. This gives one the ability to also annotated with the Apple pen and read directly from their device. There is also an Android
 app for those with an Android tablet, but this is an unofficial implementation.
