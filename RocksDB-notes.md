@@ -1,0 +1,156 @@
+# Introduction
+RocksDB is an LSM-tree-based key-value store written in C++17 (as of 2022). 
+This pages contains various notes on RocksDB as it is not a trivial product once we go a little more in-depth. 
+We cover some installation issues, RocksDB options, RocksDB plugin functionalities, RocksDB file layout,  and how to work with db_bench.
+
+# Installation
+If you intend to develop or really use RocksDB please do not use your package manager. You lose control over the RocksDB configurations, what version you use and can not alter the code. Instead clone RocksDB and checkout to a version. For example:
+```bash
+git clone https://github.com/facebook/rocksdb/
+git checkout v<version_nr>
+```
+RocksDB has many built dependencies, look in INSTALL.md at dependencies and be sure to install them all.
+RocksDB can be installed both with just UNIX Makefiles and CMake. Plugins behave differently between CMake and Makefiles.
+If you intent to use ZenFS you need to use the UNIX Makefile (something with restrictive plugins and pc files). The explanation in the Stosys guide also follows the Make installation. Therefore, try to use the Makefile if possible.
+
+## Install RocksDB with CMake
+Then you can built RocksDB applications with:
+```bash
+mkdir -p build
+cd build
+cmake ..
+make -j <application_name>
+```
+Note that for performance measurements with e.g. db_bench, you need to built in release. In this case remove CMakeCache first to ensure no dirty state.
+```bash
+rm CMakeCache.txt
+cmake -DCMAKE_BUILD_TYPE=Release ..
+make -j db_bench
+```
+Also to get a release mode static library use `make static_lib`. This has been true up till 2022 June at least. Check `install.md` in cloned version of RocksDB to be sure.
+
+Some things that can go wrong are:
+* If you get errors to undefined reference to `google:FlagRegisterer::Flag...`, something probably went wrong with your gflags installation (you should already have a gflags installed as otherwise RocksDB would not compile). A good guide to solve this issue is https://github.com/gflags/gflags/issues/203 the answer by EricOops is a life saver. EricOops recommends building and installing gflags and glog manually. However, do not forget to first purge the current gflags installations just to be sure.
+
+## Install RocksDB with UNIX Makefiles
+The Stosys handbook (at https://animeshtrivedi.github.io/course-stosys/) should be sufficient.
+It is mostly analogue to the make installation. You set all required flags in front of the make command.
+Then you do `<FLAGS> make <target>`. To install RocksDB in release and built db_bench in release use: `DEBUG_LEVEL=0 make install db_bench`. 
+
+## Important built flags for RocksDB
+You can also set extra flags, some interesting ones are (ccmake makes it easy to set such flags, but you can also use `-D`):
+* USE_RTTI=1, see https://en.wikipedia.org/wiki/Run-time_type_information.  It is enabled by default in debug and disabled in release. When working on a plugin, this might be interesting to temporarily set to true.
+* PREFIX=<PATH> (does not work with cmake installation!, alter CMAKE_INSTALL_LIBDIR instead), when installing rocksdb with `make install` this determines the path.
+* DISABLE_JEMALLOC=1, JEMALLOC is a very nice and fast malloc implementation, but makes life hard sometimes with development. It is better to turn it off during initial development (but by all means set to 0 to get higher performance in some cases).
+* DISABLE_WARNING_AS_ERROR=1, -WALL and a few others 
+
+## Built file system plugin
+File system plugins can be added by moving/copying the directory of the plugin to `rocksdb/plugin`. The name of the directory should be equal to the plugin name. The plugin can either have a UNIX Makefile or a Cmake file. The name of this file should again be equal to the plugin name. In the "built" file a few variables can be set. In this page we will only cover Makefiles. CMake plugins are more restrictive, they can not specify install directories, run scripts and some other quirks. The variables in the Makefile should all be prefixed by the plugin name:
+* plugin_HEADERS-y: the headers of the plugin to include 
+* plugin_SOURCES-y: the source files of the plugin to include 
+* plugin_CXXFLAGS: extra built flags needed (e.g. `-u`)
+* plugin_LDFLAGS: extra linking flags
+ZenFS has a great example of a proper makefile for plugins.
+After copying, you should rebuilt RocksDB!
+Do this with Makefiles when using Makefile plugins:
+```bash
+<FLAGS> ROCKSDB_PLUGINS="plugin_name" make <target>
+```
+Some common issues that can occur are:
+* When linking against RocksDB (for e.g. file system plugins), it might not be in the expected location. In that case a symlink can suffice. For example: `sudo ln /home/user/local/lib/librocksdb.a /usr/local/lib/librocksdb.a`. 
+
+## Built ZenFS file system plugin
+To install ZenFS do:
+1. Clone LibZBD (https://github.com/westerndigitalcorporation/libzbd).
+2. Checkout to stable LibZBD version.
+3. Follow LibZBD installation instructions.
+2. Clone ZenFS (https://github.com/westerndigitalcorporation/zenfs).
+3. Checkout to a stable version.
+4. Follow the installation readme of the version.
+
+# RocksDB file layout
+RocksDB makes use of a file system to store its data. When altering or debugging RocksDB, it is invaluable to know what the files mean.
+When you develop a file plugin, you can also use this to mirror existing file systems.
+The following files are essential to "default" RocksDB (see `rocksdb/file/filename.cc` for true names):
+* "[0-9]+.log": log files used by the WAL. These are used to back changes in the LSM-tree memtable. This file only holds a few entries and a new one is created after each flush. It is the first I/O structure holding key-value pairs. This one should be the important one to debug to verify initial persistence issues. Try with different value sizes and different entries (bounded by memtable size). The number represents what WAL it is. Each new WAL gets a higher number.
+* "[0-9]+.sst": holds an SSTable. These files are write once, but should be randomly readable. A new SSTable is created after each flush and can be created after each compaction. The number represents the version number. 
+* "MANIFEST-[0-9]+": Holds the Manifest, that is to say all index data of the LSM-tree. It knows the names of relevant SSTables, what files need to be deleted etc. The file is regularly appended (not a fixed size). Only one MANIFEST file is used at the same time. When a RocksDB database is created, this is one of the first files that is created. It is essential that this file is written without errors to guarantee persistence. However, it is generally not read again after startup. Meaning that all of your data can be read correctly (memtable, SSTables...), but the MANIFEST can be completely incorrect. This can give the false illusion that if your file system states that a test passes, the data is correct. Then we restarting the database it is all corrupt. When this happens, this file is the likely cause.    
+* "CURRENT": pointer to the current manifest file. There is only one "CURRENT" and this file is very easy to debug. It should contain the name of the current manifest file in plain text. Always created on database creation.
+* "LOG": contains info to use. For example, when compactions or flushes occurred. This file is essential for debugging.
+* "OPTIONS-[0-9]+": RocksDB unique; contains the options used when the database was created. This is used for options that need to be known on database creation or startup. For example, the layout of data of SSTables. 
+* "LOCK": used to guarantee that the database is not opened multiple times. When a database is opened, the "LOCK" file is created. Then, when another database tries to open the database it checks if there is a "LOCK" file, it errors. Prevents concurrency issues.
+* "IDENTITY": Used to identify the database. It is a unique string id.
+
+# RocksDB, RocksDB options and db_bench
+RocksDB can be run and benchmarked in various configurations.
+The data for this section is at the moment a mirror from https://krien.github.io/notes/2022-07-17-benchmarking-rocksdb.html.
+
+## Interesting workloads for db_bench
+db_bench comes with a lot of different benchmarks. It is possible to do multiple, by using "," in the argument. For example benchmarks="fillseq,fillrandom". Some benchmarks that I find interesting to test the underlying storage:
+* fillseq: fills key-value pairs in sequential order. Ideal to test a key-value store in alpha stage and to test random vs non-random I/O.
+* fillrandom: fills key-value pairs in random order. Some keys MIGHT occur multiple times, requiring overwrite functionality. 
+* overwrite: keeps overwriting a set of the same keys. This is a good stress test. Especially to test garbage collection of the LSM-tree.
+* readwhilewriting: tests resource contention. It uses x readers that all try to read, while another process keeps writing. It can be used to test for excessive locking and scaling issues.
+* stats: returns the stats of the last run.
+In order to test big I/O, for example more than 1TB, and the intent is to test Garbage Collection, we recommend to check out the benchmark from ZenFS. This one writes 1TB of fillseq, followed by 1TB of fillrandom and then does 1 hour of readwhilewriting.
+
+## Interesting parameters for db_bench
+* num: number of key-value pairs. This is the parameter to set when testing for large I/O (e.g. TBs of data)
+* value_size: sets the value_size in bytes for each key-value pair. Can be used to check how well the store performs with different types of data. Can also be interesting to check the relation between e.g. blocksize and kv-pair size.
+* key_size: sets the key_size in bytes for a key-value pair. This is interesting for similar reasons as the value_size, but also because keys are used in the metadata of e.g. SSTables. When the key size becomes very large, so does the metadata that comes along with it. This can be used to test if the key-value store support large keys and what quantity.
+* compression_type: set it to `none` when you do not want compression.
+* write_buffer_size: size of the buffer that is used for the memtable. The bigger it is set, the more will be kept in RAM and the less flushes are needed (albeit larger flushes are done in the end). Set low to force a lot of I/O and making debugging your system easier.
+* histogram: very important. Shows a histogram at the end of each benchmark, that represents latencies. This is a good tool to get tail latencies of the key-value store.  
+* use_direct_reads: uses direct I/O for reads. A good parameter to set when you want to test storage.
+* use_direct_io_for_flush_and_compaction: uses direct I/O for background operations. A good parameter to set when you want to test storage.
+* max_background_jobs: can be used to tweak the maximum amount of background jobs that can be active. These threads can be used by e.g. compaction or flush threads, but might interfere with each other or the client threads.
+* target_file_size_base: the approximate size to use for files. This can be used to for example get SSTables to be approximately the size of an SSD zone.
+* level0_file_num_compaction_trigger: maximum number of Level0 SSTables before triggering compaction
+* max_bytes_for_level_base: maximum size in bytes for a SSTable level from level 1 onwards
+* max_bytes_for_level_multiplier: The difference in max bytes for each level. Can be used to tweak the step between levels.
+* target_file_size_multiplier: multiplier in file size for SSTables between levels.
+* threads: dependent on the benchmark. Generally means the client threads. For example for write benchmarks, it refers to concurrent client writes. 
+* use_existing_db: if set will use an already existing db. Some benchmarks require an existing db, others requires a new db. This parameter is good to set if multiple benchmarks will be run in series and they should continue on a dirty state.
+* num_levels: number of LSM-tree levels
+* wal_dir: specify directory where WALs will be stored. Can be used to force database to use a file system. For example pointing to a directory mounted with F2FS.
+* db_log_dir: specifies the directory where info logs will be written. Can be used to avoid interference of info logs with the rest of the system.
+
+## Benchmark with ZenFS
+When benchmarking with ZenFS we need to do a few things. First pick an appropriate ZNS SSD and use its name. Pick the name in `/dev/<name>` as ZenFS automatically uses `/dev/`. Then do the following to setup ZenFS: 
+```bash
+# In all lines <dev> is the devicename
+echo deadline | sudo tee "/sys/block/$dev/queue/scheduler" # ZenFS requires deadline as a scheduler
+rm -rf /tmp/zenfs-aux # ZenFS requires a temporary LOG file, but it is not allowed to already exist!
+cd $ZENFS_DIR # ZENFS_DIR should be the utils directory of ZenFS
+./zenfs mkfs -zbd=$dev -aux_path=/tmp/zenfs-aux
+```
+When this succeeds, you should see a message such as: “ZenFS file system created. Free space: 3968745 MB”. Otherwise, assume that it has failed.
+
+Now benchmarks can be run on ZenFS. For some good examples go to https://github.com/westerndigitalcorporation/zenfs/tree/master/tests. In particular look at `get_good_dbbench_params_for_zenfs.sh`. What is immediately noticeable is that using ZenFS requires different dbbench commands. You should modify the fsuri to point to the ZenFS filesystem with the arg `-fsuri=zenfs://dev:$dev` with `dev` the device name. Then it should already work, but it is not optimal. In addition, we should set the target filesize to equal approximately the size of a zone. This size should then be used in the arg: `–target_filesize_base`. The write buffersize, set with `–write_buffersize`, should also approximate this size. 
+
+Once done remove the file system with (not mounted :)):
+```bash
+nvme zns reset-zone /dev/$dev -a
+```
+
+## Benchmarking with F2FS
+F2FS supports ZNS SSDs out of the box, provided a recent version of F2FS is used. However, it does require some additional setup and things to keep track of. The first idiosyncracy is that F2FS supports sequential zones for most of its data, except for at least a part of the metadata used. ZNS can support a few zones that can be written to randomly, but does not require to support them. Further on, such zones may not be enough to hold all metadata. Whenever the amount of randomly writable space is not enough, F2FS should warn you by default. For example, 100GB requires at least 4GB of random space and 7TB requires at least 16GB of random space. When the amount of space is not enough, we have to use an additional device as there is no other way. This does hinder benchmarks as F2FS “cheats” in this regard. To keep side-effects to a minimum, try to use a NVMe device with similar performance.
+
+### Install F2FS
+When using F2FS with F2fS-tools in 2022 and using the default kernel, ZNS is not supported by default. In that case, F2FS needs to be built manually. In this case, we have to be careful. Do NOT use the version on github as it does not seem to be maintained, instead clone from git://git.kernel.org/pub/scm/linux/kernel/git/jaegeuk/f2fs-tools.git. Then it should be as simple as following the instructions from the repo. One thing to be aware of is if you have all dependencies properly installed and set. During the configuration phase (`/configure.sh``) you should see a list of capabilities with “yes” or “no” next to it. If “blkzoned.capacity” is no, you can create a ZNS file system (at least the command completes without errors or warnings), but you can not actually use it… In this case, be sure you have a modern kernel, the headers are installed and the kernel is built with all of the required configs. In my case I had to also update a few libraries, such as BPF. 
+
+###  Create the file system
+To create the filesystem on ZNS, Nick Tehrany has an excellent paper on how to use F2FS on ZNS at https://arxiv.org/abs/2206.01547. First ensure that the ZNS device is actually empty! As at the moment (June 2022) F2FS makes no attempt to reset the device with for example:
+```bash
+nvme zns reset-zone /dev/$dev -a # replace dev with the ZNS device and do this for every namespace used by the filesystem.
+```
+After this it is sufficient to say: 
+```bash
+mkfs.f2fs -f -m -c /dev/$devzns /dev/$devnvme # With devzns the seq-only ZNS namespace of a ZNS device and devnvme the randomly write-able namespace of a ZNS device (or an other ordinary device)
+```
+Then mount the filesystem at the preferred mount point, such as /mnt/f2fs with:
+```bash
+mount -t f2fs /dev/$devnvme /mnt/f2fs # with devnvme the device the randomly writeable area defined in the previous command.
+```
+### Running db_bench with F2FS
+Be sure to use the pointed mounted with F2FS only, by specifying the db and wal directory with setting `–db` and `–waldir` to be directories within the mounted filesystem.
