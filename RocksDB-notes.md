@@ -81,6 +81,28 @@ The following files are essential to "default" RocksDB (see `rocksdb/file/filena
 * "LOCK": used to guarantee that the database is not opened multiple times. When a database is opened, the "LOCK" file is created. Then, when another database tries to open the database it checks if there is a "LOCK" file, it errors. Prevents concurrency issues.
 * "IDENTITY": Used to identify the database. It is a unique string id.
 
+# Massaging RocksDB
+A common way of forcing heap memory to do stuff is through "heap massaging", by setting certain configurations or workloads to bring the memory into a certain state. We want to be able to do similar things with RocksDB. We want to masssage it into a form that is easy to test (for security experts, we use a broader massaging definition here than heap massaging). For example, we want to force RocksDB to flush or compact. In this section, we discuss a few of such approaches.
+
+## How to test flushes
+In order to test flushes, we must be able to both trigger flushes and be able to measure its effects.
+There are multiple ways to force flushes. One is to flush manually with: 
+```bash
+ColumFamilyHandle cf;
+FlushOptions opts;
+db.Flush(opts, &cf);
+```
+This can be done in a simple test that writes "n" key-value pairs and then flushes. This allows us to test flushes in _isolation_.
+However, this always requires manual interaction. This might be great to see what flushes will do, but it tells us nothing about how flushes are scheduled or issued by the database itself. Therefore, we come with another simple approach. In this approach, we set all size variables really low and only write a key-value pairs. For example:
+```bash
+options.max_bytes_for_level_base = 4 * 1024; // 4KiB
+options.write_buffer_size = 1024; \\ 1KiB
+options.target_file_base = 1024; \\ 1KiB
+```
+This sets the constraints of flushes low. After writing just a few key-value pairs, we will see flushes occurring.
+
+Flushes are issued by a background thread and can write multiple ".sst" files to storage. These should be observed.
+
 # RocksDB, RocksDB options and db_bench
 RocksDB can be run and benchmarked in various configurations.
 The data for this section is at the moment a mirror from https://krien.github.io/notes/2022-07-17-benchmarking-rocksdb.html.
