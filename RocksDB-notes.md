@@ -115,6 +115,18 @@ In order to test big I/O, for example more than 1TB, and the intent is to test G
 * wal_dir: specify directory where WALs will be stored. Can be used to force database to use a file system. For example pointing to a directory mounted with F2FS.
 * db_log_dir: specifies the directory where info logs will be written. Can be used to avoid interference of info logs with the rest of the system.
 
+## Example benchmark
+There are quite a few benchmark parameters to keep track of. Therefore, we present an example benchmark.
+This is a stress test for filling ZNS SSD. In this benchmark we will fill 1TB of randomly generated key-value pairs of size 1016 bytes each (1016 * 1_000_000_000 is more than enough for 1TB). We want to stress I/O so we disable compression and use direct I/O. Additionally, we set the file size to approximate the zone size of a ZNS SSD and set the write buffer size to a few GB to prevent excessive flushing. Max bytes for level multiplier is by default 10 but that is to large when testing for ordinary SSDs (we will not see high levels). We increase concurrency, by increasing the number of background jobs to 8 (1 for each level and 1 flush thread). Lastly, we fix the seed to make the job reproducible.
+This job leads to:
+```bash
+ZONE_CAP=<calculate zone cap here>
+./db_bench --num=1000000000 --compression_type=none --value_size=1000 --key_size=16 --use_direct_io_for_flush_and_compaction \
+--use_direct_reads --max_bytes_for_level_multiplier=4 --max_background_jobs=8                                                \
+--target_file_size_base=$ZONE_CAP --write_buffer_size=$((1024*1024*1024*2))  --histogram                                     \
+--benchmarks=fillrandom --seed=42
+```
+
 ## Benchmark with ZenFS
 When benchmarking with ZenFS we need to do a few things. First pick an appropriate ZNS SSD and use its name. Pick the name in `/dev/<name>` as ZenFS automatically uses `/dev/`. Then do the following to setup ZenFS: 
 ```bash
