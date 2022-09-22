@@ -5,6 +5,4 @@ http://www.cs.technion.ac.il/~dan/index_sysvenues_deadline.html
 
 ***
 
-
-
-[[zns-kv]]
+  * [[zns-kv]] lead Krijn Doekemeijer
