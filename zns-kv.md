@@ -3,8 +3,23 @@
   * FoundationDB https://dl.acm.org/doi/abs/10.1145/3542700.3542707 
   * Append is Near, https://www.ssrc.ucsc.edu/media/pubs/8698b15f3152427d1285a995af615fbe7be26c7b.pdf
   * Black-box Concurrent Data Structures for NUMA Architectures https://cs.brown.edu/people/irina/papers/asplos2017-final.pdf 
+  * [MongoDB, uses B+ Tree] https://www.mongodb.com/blog/post/breaking-wired-tiger-logjam-write-ahead-log and https://www.mongodb.com/blog/post/breaking-wired-tiger-logjam-wait-free-solution 
+  * 
 
 #### Open questions 
   * https://dl.acm.org/doi/full/10.1145/3502846 - how does it differ from ZoneFS? 
   * How does the design differ from ZenFS use as a simple WAL, how does ZenFS uses append? 
+  * SILK is open source, can we use that? 
+  
+### Evaluation options 
+  * what is the micro-benchmark performance of read, write, append, and resets 
+  * what is the WAL performance on a single page writes (with flush!?) outside the application 
+    * what is the typical load generated in RocksDB for WAL 
+    * risk: limited by the hardware performance - all will behave the same with flush latencies 
+  * what the WAL replay time outside the application 
+  * 6.5.2 force tale latency experiment 
+  * 6.5.3 WA factor, is comparable so that is good. 
+  * 6.5.4 investigate reset calls? strange behavior 
+  * 6.5.5 heat-maps are cool but there is discrepancy - is it because of eager vs lazy zone reset management 
+  * concurrency performance 
   * 
