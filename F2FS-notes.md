@@ -4,13 +4,12 @@ The particular write constraints of flash-based storage devices, eliminating in-
 
 ## F2FS Internals
 
-In order to build an effective LFS for flash-based storage, F2FS relies on several key components. We will look into the layout of F2FS data structures and the algorithms required for making the necessary GC for LFS more performant. For full details of each component, consult the origin F2FS paper [[1]](#1) and its Kernel Documentation [[2]](#2).
+In order to build an effective LFS for flash-based storage, F2FS relies on several key components. We will look into the layout of F2FS data structures and the algorithms required for making the necessary GC for LFS more performant. For full details of each component, consult the F2FS paper [[1]](#1) and its Kernel Documentation [[2]](#2).
 
 ### On-Disk Layout
 
 The disk layout aims to minimize random writes (although they are not fully eliminated for some components).
 ![Screenshot_2022-09-22_17-10-58](https://user-images.githubusercontent.com/44246280/191784972-e90ab568-f86b-4747-b008-2cbdfa4a50ce.jpeg)
-
 
 ### Superblock
 
@@ -22,13 +21,13 @@ The superblock is followed by the checkpoint area, which is responsible for stor
 
 ### Segment Information Table
 
-F2FS utilizes the storage space through a number of segments, which are 2MiB in size. Segments are further broken into a number of sections (1 by default, so `segment size = section size`), in which segments are allocated. The goal of sections is to align with GC unit of the underlying storage FTL. These furthermore consist of blocks, which are 4KiB in F2FS, irregardless of if the device has a sector size 512B or 4KiB, F2FS always does allocations in 4KiB blocks. The Segment Information Table (SIT) follows the checkpoint area, and contains information about each segment, including number of valid/invalid blocks.
+F2FS utilizes the storage space through a number of segments, which are 2MiB in size. Segments are grouped together into sections, which are aligned to the FTL GC unit (the number of segments per section is 1 by default, so `segment size = section size`). Sections represent the unit of GC, where the victim is selected with segment information. Segments themselves consist of blocks, which are 4KiB in F2FS, irregardless of if the device has a sector size 512B or 4KiB, F2FS always does allocations in 4KiB blocks. The Segment Information Table (SIT) follows the checkpoint area, and contains information about each segment, including number of valid/invalid blocks.
 
 ### Node Address Table
 
 A key feature for F2FS to avoid excessive write commands is through the use of the Node Address Table (NAT). If for instance data of an existing file is updated, the new data is written at the end of the log and the inode for the file has to be updated to point to the new location of the data. However, this implies that now this inode would have to be rewritten, as there are no in-place updates, a new inode would have to be appended at the end of the log. Similarly, now the parent node (i.e., metadata of a directory to show the file) would also have to be updated to locate the new inode of the updated file it contains. This process continues up to the root of the tree (the root directory in this case).
 
-To avoid this, F2FS utilizes the NAT, where inodes instead of having the block address of newly written data, contain an index of the NAT, and the NAT identifies the block address. Therefore, on a data update, only the NAT entry is required to update, and the inode can maintain the same NAT entry. This eliminates the recursive updating on inodes in the tree, however requires the NAT to be randomly written to update the individual entry, instead of utilizing the log.
+To avoid this, F2FS utilizes the NAT, where inodes instead of having the block address of newly written data, contain an index of the NAT, and the NAT identifies the block address. Therefore, on a data update, only the NAT entry is required to update, and the inode can maintain the same NAT entry. This eliminates the update propagation on inodes in the tree, however requires the NAT to be randomly written to update the individual entry, instead of utilizing the log.
 
 ### Segment Summary Area
 
@@ -38,7 +37,7 @@ The Segment Summary Area (SSA) follows the NAT, and maintains several metadata e
 
 F2FS utilizes several methods for ensuring efficient GC and providing better system performance under heavy load on the storage device. In particular, it utilizes two different kinds of GC:
 
-- **Foregound GC**: is run when the file system is largely utilized, such that the available number of free segments during an I/O are dropping below a certain threshold.
+- **Foregound GC**: is run when the file system is largely utilized, such that the available number of free sections during an I/O are dropping below a certain threshold.
 - **Background GC:** is run when the system is idle for a particular period. The configurations for this are that a thread sleeps at least 30 seconds and maximum of 60 seconds, and is woken up to check if the system is idle such that it can run 
 
     ```cpp
@@ -54,19 +53,19 @@ The different types of garbage collection also utilize different GC policies.
 
 ### Greedy GC
 
-Foreground cleaning relies on greedy GC, which selects the segment that yields the most amount of free space after having been garbage collected (i.e., the segment with the highest number of invalid blocks).
+Foreground cleaning relies on greedy GC, which selects the section that yields the most amount of free space after having been garbage collected (i.e., the section with the highest number of invalid blocks).
 
 ### Cost-Benefit GC
 
-The background GC utilizes the cost-benefit policy, which evaluates the cost of having to move the still valid blocks in the segment (reading the valid blocks and writing them in the new area) over the space that is being freed by the segment.
+The background GC utilizes the cost-benefit policy, which evaluates the age of the segments in the section, based on the average of the last access time for all segments in that section.
 
 ### Age-Threshold GC
 
-Lastly, F2FS employs age-threshold (AT) based GC (which is not enabled by default and must be manually set during format time). With AT GC, F2FS sets a minimum lifetime for data (defaults to 7 days), where the segment yielding the most amount of free space and having an age above the threshold, is being selected as the victim for GC. This solves the issue of constantly garbage collecting the same segment if the segment contains particularly hot data.
+Lastly, F2FS employs age-threshold (AT) based GC (which is not enabled by default and must be manually set during format time). With AT GC, F2FS sets a minimum lifetime for data (defaults to 7 days), where the section yielding the most amount of free space and having an age above the threshold, is being selected as the victim for GC. This solves the issue of constantly garbage collecting the same section if the section contains particularly hot data.
 
 ### Slack Space Recycling
 
-Furthermore, F2FS has the option to enable Slack Space Recycling (SSR), which uses invalid blocks in segments as write destinations if no space is available and no GC should be run, avoiding foreground GC, however requiring a random write to the invalid block in the segment.
+Furthermore, F2FS has the option to enable Slack Space Recycling (SSR), which uses invalid blocks in segments as write destinations if no space is available and no GC should be run, avoiding foreground GC, however requiring a random write to the invalid blocks in the segment.
 
 ### Data Grouping 
 
@@ -83,23 +82,19 @@ The full classification is as follows:
 
 ### Initial Classification
 
-// TODO
+Initial classification depends on the type, as shown above, directory nodes blocks are classified directly as hot nodes, whereas file data is initially assigned as warm data, unless it is falling into one of the extension types from the extension list. For data, the they are initially grouped into the warm data area, containing data blocks. 
 
 #### Extension List
 
 F2FS has the possibility to provide an extension list (e.g., `mp3`,`mp4`,`gif`) during formatting of the file system, based on which F2FS assigns temperatures to files. Logically multimedia files, such as `mp4` data is likely written once and not modified again, hence it can directly be classified as cold data, which F2FS does through the extension list (which will be written to the superblock) and assigned during file creation time, which then calls the `set_file_temperature()` function.
 
-### Reclassification during Updates
+### Reclassification
 
-// TODO
-
-### Reclassification during GC 
-
-// TODO
+As data in segments is being updated, dirty blocks are counted, and if the number of dirty blocks exceeds a threshold (`DEF_MIN_HOT_BLOCKS 16`), the inode for the flag is set to `FI_HOT_DATA`. During GC, any data that is being migrated is assigned to be `FI_COLD_DATA` (in its host inode), as it was not modified during the time it was in the segment, and hence can be again grouped with other cold data.
 
 ### Lifetime Hints
 
-Furthermore, hints can be passed from user-space to the file system. Linux employs several hints for lifetime of file (see [here](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/include/uapi/linux/fcntl.h#n56)). F2FS uses [`fadvise()`](https://linux.die.net/man/2/fadvise) to take a hint about hot/cold files and utilizes this to classify the data as hot/cold.
+Furthermore, hints can be passed from user-space to the file system. Linux employs several hints for lifetime of file (see [here](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/include/uapi/linux/fcntl.h#n56)). F2FS uses [`fcntl()`](https://man7.org/linux/man-pages/man2/fcntl.2.html) to take a hint about hot/cold files and utilizes this to classify the data as hot/cold.
 
 ## Using F2FS with ZNS
 
@@ -148,6 +143,6 @@ cat /sys/kernel/debug/f2fs/status | grep -A5 "GC"
 
 <a id="1">[1]</a> Lee, Changman, et al. "F2FS: A New File System for Flash Storage." 13th USENIX Conference on File and Storage Technologies (FAST 15). 2015.
 
-<a id="2">[2]</a> Nick Tehrany and Animesh Trivedi. "Understanding NVMe Zoned Namespace (ZNS) Flash SSD Storage Devices." arXiv preprint arXiv:2206.01547 (2022).
+<a id="2">[2]</a> Linux Kernel. "WHAT IS Flash-Friendly File System (F2FS)?." https://www.kernel.org/doc/Documentation/filesystems/f2fs.txt
 
-<a id="3">[3]</a> Linux Kernel. "WHAT IS Flash-Friendly File System (F2FS)?." https://www.kernel.org/doc/Documentation/filesystems/f2fs.txt
+<a id="3">[3]</a> Nick Tehrany and Animesh Trivedi. "Understanding NVMe Zoned Namespace (ZNS) Flash SSD Storage Devices." arXiv preprint arXiv:2206.01547 (2022).
