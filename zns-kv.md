@@ -24,3 +24,9 @@
   * 6.5.5 heat-maps are cool but there is discrepancy - is it because of eager vs lazy zone reset management 
   * concurrency performance 
   * YCSB vs db_bench - one is only for RocksDB and other more general. 
+
+### TODO
+Animesh: give access to 2 node ZNS device and root access and compile 5.19. Reboot machine.
+
+Krijn: NUMA setting clean. Check where interrupt ZNS device. Memory allocation NUMA. Check NUMA node of ZNS. 
+Setup SPDK natively. 
