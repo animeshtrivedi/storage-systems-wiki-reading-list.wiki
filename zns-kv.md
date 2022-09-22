@@ -9,7 +9,8 @@
 #### Open questions 
   * https://dl.acm.org/doi/full/10.1145/3502846 - how does it differ from ZoneFS? 
   * How does the design differ from ZenFS use as a simple WAL, how does ZenFS uses append? 
-  * SILK is open source, can we use that? 
+  * SILK is open source, can we use that? https://github.com/theoanab/SILK-USENIXATC2019 (looks a bit outdated) 
+  * "Storing keys out of order on disk especially benefits write operations, and helps to achieve low tail latencies" - we should be able to show this, https://github.com/BLepers/KVell/blob/master/sosp19-final40.pdf (uses YCSB vs db_bench discussion) 
   
 ### Evaluation options 
   * what is the micro-benchmark performance of read, write, append, and resets 
@@ -22,4 +23,4 @@
   * 6.5.4 investigate reset calls? strange behavior 
   * 6.5.5 heat-maps are cool but there is discrepancy - is it because of eager vs lazy zone reset management 
   * concurrency performance 
-  * 
+  * YCSB vs db_bench - one is only for RocksDB and other more general. 
