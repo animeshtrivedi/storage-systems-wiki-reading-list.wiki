@@ -8,27 +8,29 @@ In order to build an effective LFS for flash-based storage, F2FS relies on sever
 
 ### On-Disk Layout
 
-The disk layout aims to minimize random writes (although they are not fully eliminated for some components). // TODO: FIG of f2fs layout
+The disk layout aims to minimize random writes (although they are not fully eliminated for some components).
+![Screenshot_2022-09-22_17-10-58](https://user-images.githubusercontent.com/44246280/191784972-e90ab568-f86b-4747-b008-2cbdfa4a50ce.jpeg)
 
-#### Superblock
+
+### Superblock
 
 Important for identifying key information about the file system, including version number and other information about the file system, the superblock is required to be able to mount a file system. It always resides in the beginning of the address space for the device (or partition/namespace, depending on the device setup, however it is always first before other metadata). When mounting, the Kernel will check this superblock to find required information. F2FS maintains 2 separate superblocks, which are both created at file system formatting time.
 
-#### Checkpoint
+### Checkpoint
 
 The superblock is followed by the checkpoint area, which is responsible for storage file system information and providing failure recovery. It stores consistent states of the failure system, such that after a failure (e.g., power loss or system crash) the file system can recover the checkpoint and return to a valid state. 
 
-#### Segment Information Table
+### Segment Information Table
 
 F2FS utilizes the storage space through a number of segments, which are 2MiB in size. Segments are further broken into a number of sections (1 by default, so `segment size = section size`), in which segments are allocated. The goal of sections is to align with GC unit of the underlying storage FTL. These furthermore consist of blocks, which are 4KiB in F2FS, irregardless of if the device has a sector size 512B or 4KiB, F2FS always does allocations in 4KiB blocks. The Segment Information Table (SIT) follows the checkpoint area, and contains information about each segment, including number of valid/invalid blocks.
 
-#### Node Address Table
+### Node Address Table
 
 A key feature for F2FS to avoid excessive write commands is through the use of the Node Address Table (NAT). If for instance data of an existing file is updated, the new data is written at the end of the log and the inode for the file has to be updated to point to the new location of the data. However, this implies that now this inode would have to be rewritten, as there are no in-place updates, a new inode would have to be appended at the end of the log. Similarly, now the parent node (i.e., metadata of a directory to show the file) would also have to be updated to locate the new inode of the updated file it contains. This process continues up to the root of the tree (the root directory in this case).
 
 To avoid this, F2FS utilizes the NAT, where inodes instead of having the block address of newly written data, contain an index of the NAT, and the NAT identifies the block address. Therefore, on a data update, only the NAT entry is required to update, and the inode can maintain the same NAT entry. This eliminates the recursive updating on inodes in the tree, however requires the NAT to be randomly written to update the individual entry, instead of utilizing the log.
 
-#### Segment Summary Area
+### Segment Summary Area
 
 The Segment Summary Area (SSA) follows the NAT, and maintains several metadata entries about segments, such as file ownership, parent nodes, etc.
 
@@ -37,27 +39,28 @@ The Segment Summary Area (SSA) follows the NAT, and maintains several metadata e
 F2FS utilizes several methods for ensuring efficient GC and providing better system performance under heavy load on the storage device. In particular, it utilizes two different kinds of GC:
 
 - **Foregound GC**: is run when the file system is largely utilized, such that the available number of free segments during an I/O are dropping below a certain threshold.
-- **Background GC:** is run when the system is idle for a particular period. The configurations for this are that a thread sleeps at least 30 seconds and maximum of 60 seconds, and is woken up to check if the system is idle such that it can run GC.
+- **Background GC:** is run when the system is idle for a particular period. The configurations for this are that a thread sleeps at least 30 seconds and maximum of 60 seconds, and is woken up to check if the system is idle such that it can run 
+
     ```cpp
-#define DEF_GC_THREAD_URGENT_SLEEP_TIME 500 /* 500 ms */
-#define DEF_GC_THREAD_MIN_SLEEP_TIME    30000   /* milliseconds */
-#define DEF_GC_THREAD_MAX_SLEEP_TIME    60000
-#define DEF_GC_THREAD_NOGC_SLEEP_TIME   300000  /* wait 5 min */
+    #define DEF_GC_THREAD_URGENT_SLEEP_TIME 500 /* 500 ms */
+    #define DEF_GC_THREAD_MIN_SLEEP_TIME    30000   /* milliseconds */
+    #define DEF_GC_THREAD_MAX_SLEEP_TIME    60000
+    #define DEF_GC_THREAD_NOGC_SLEEP_TIME   300000  /* wait 5 
     ```
 
-### GC Policies
+## GC Policies
 
 The different types of garbage collection also utilize different GC policies.
 
-#### Greedy GC
+### Greedy GC
 
 Foreground cleaning relies on greedy GC, which selects the segment that yields the most amount of free space after having been garbage collected (i.e., the segment with the highest number of invalid blocks).
 
-#### Cost-Benefit GC
+### Cost-Benefit GC
 
 The background GC utilizes the cost-benefit policy, which evaluates the cost of having to move the still valid blocks in the segment (reading the valid blocks and writing them in the new area) over the space that is being freed by the segment.
 
-#### Age-Threshold GC
+### Age-Threshold GC
 
 Lastly, F2FS employs age-threshold (AT) based GC (which is not enabled by default and must be manually set during format time). With AT GC, F2FS sets a minimum lifetime for data (defaults to 7 days), where the segment yielding the most amount of free space and having an age above the threshold, is being selected as the victim for GC. This solves the issue of constantly garbage collecting the same segment if the segment contains particularly hot data.
 
@@ -78,29 +81,29 @@ The full classification is as follows:
 - **Warm data:** contains data blocks except hot and cold data blocks
 - **Cold data:** contains multimedia data or migrated data blocks
 
-#### Initial Classification
+### Initial Classification
 
 // TODO
 
-##### Extension List
+#### Extension List
 
 F2FS has the possibility to provide an extension list (e.g., `mp3`,`mp4`,`gif`) during formatting of the file system, based on which F2FS assigns temperatures to files. Logically multimedia files, such as `mp4` data is likely written once and not modified again, hence it can directly be classified as cold data, which F2FS does through the extension list (which will be written to the superblock) and assigned during file creation time, which then calls the `set_file_temperature()` function.
 
-#### Reclassification during Updates
+### Reclassification during Updates
 
 // TODO
 
-#### Reclassification during GC 
+### Reclassification during GC 
 
 // TODO
 
-#### Lifetime Hints
+### Lifetime Hints
 
 Furthermore, hints can be passed from user-space to the file system. Linux employs several hints for lifetime of file (see [here](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/include/uapi/linux/fcntl.h#n56)). F2FS uses [`fadvise()`](https://linux.die.net/man/2/fadvise) to take a hint about hot/cold files and utilizes this to classify the data as hot/cold.
 
 ## Using F2FS with ZNS
 
-With the standardization of NVMe ZNS SSD, F2FS was and still is one of the only file systems to support these new devices (BetrFS Support in the Kernel is on the way!). In order to integrate ZNS into F2FS, it did not require many changes, since it largely adheres to append-only writes, as are necessitated by ZNS. The only changes were that segments can be only partially usable, since the capacity of zones can be smaller than the zone size, and may not be a multiple of 2MiB. Such segments on the zone capacity boundaries are then simply marked as partially usable up to the zone capacity, and segments between zone capacity and the zone size are marked as not usable. Secondly, it still requires a conventional block device, which is randomly writable, for the metadata (superblock, CP, NAT, SIT, and SSA), since it cannot do random updates on ZNS. 
+With the standardization of NVMe ZNS SSD, F2FS was and still is one of the only file systems to support these new devices (BetrFS Support in the Kernel is on the way!). In order to integrate ZNS into F2FS, it did not require many changes, since it largely adheres to append-only writes, as are necessitated by ZNS. The only changes were that segments can be only partially usable, since the capacity of zones can be smaller than the zone size, and may not be a multiple of 2MiB. Such segments on the zone capacity boundaries are then simply marked as partially usable up to the zone capacity, and segments between zone capacity and the zone size are marked as not usable. Secondly, it still requires a conventional block device, which is randomly writable, for the metadata (superblock, CP, NAT, SIT, and SSA), since it cannot do random updates on ZNS. For more detail on ZNS integration into F2FS, see [[3]](#3).
 
 ### Formatting and Mounting F2FS with ZNS
 
@@ -111,6 +114,18 @@ sudo mkfs.f2fs -f -m -c /dev/${ZNS} /dev/${SSD}
 ```
 
 This will format the devices (formatting the SSD and calling a `REQ_OP_ZONE_RESET_ALL` on the ZNS device to reset all zones), and create the file system, writing the superblock on the SSD. For convenience, we have a script [here](https://github.com/nicktehrany/f2fs-bench/blob/master/setup_f2fs) that cleans up existing file systems on the ZNS device, and automates creating of the file system.
+
+Then we must ensure a correct scheduler is set for the ZNS device, such that requests are not reorder, which results in I/O errors from the device (again, replace with respective device name).
+
+```bash
+echo mq-deadline | sudo tee /sys/block/${ZNS}/queue/schedule
+```
+
+Lastly, we can mount the file system, specifying only the conventional block device, as it contains the superblock with all necessary info.
+
+```bash
+sudo mount -t f2fs /dev/${ZNS} /mnt/f2fs
+```
 
 ## Extracting F2FS Statistics
 
@@ -132,5 +147,7 @@ cat /sys/kernel/debug/f2fs/status | grep -A5 "GC"
 ## Resources
 
 <a id="1">[1]</a> Lee, Changman, et al. "F2FS: A New File System for Flash Storage." 13th USENIX Conference on File and Storage Technologies (FAST 15). 2015.
+
 <a id="2">[2]</a> Nick Tehrany and Animesh Trivedi. "Understanding NVMe Zoned Namespace (ZNS) Flash SSD Storage Devices." arXiv preprint arXiv:2206.01547 (2022).
-<a id="2">[2]</a> Linux Kernel. "WHAT IS Flash-Friendly File System (F2FS)?." https://www.kernel.org/doc/Documentation/filesystems/f2fs.txt
+
+<a id="3">[3]</a> Linux Kernel. "WHAT IS Flash-Friendly File System (F2FS)?." https://www.kernel.org/doc/Documentation/filesystems/f2fs.txt
