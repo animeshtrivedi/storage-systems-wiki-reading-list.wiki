@@ -4,13 +4,13 @@
   * Append is Near, https://www.ssrc.ucsc.edu/media/pubs/8698b15f3152427d1285a995af615fbe7be26c7b.pdf
   * Black-box Concurrent Data Structures for NUMA Architectures https://cs.brown.edu/people/irina/papers/asplos2017-final.pdf 
   * [MongoDB, uses B+ Tree] https://www.mongodb.com/blog/post/breaking-wired-tiger-logjam-write-ahead-log and https://www.mongodb.com/blog/post/breaking-wired-tiger-logjam-wait-free-solution 
-  * 
 
 #### Open questions 
   * https://dl.acm.org/doi/full/10.1145/3502846 - how does it differ from ZoneFS? 
   * How does the design differ from ZenFS use as a simple WAL, how does ZenFS uses append? 
   * SILK is open source, can we use that? https://github.com/theoanab/SILK-USENIXATC2019 (looks a bit outdated) 
   * "Storing keys out of order on disk especially benefits write operations, and helps to achieve low tail latencies" - we should be able to show this, https://github.com/BLepers/KVell/blob/master/sosp19-final40.pdf (uses YCSB vs db_bench discussion) 
+  * PebbleDB code is also available, https://www.cs.utexas.edu/~rak/papers/sosp17-pebblesdb.pdf 
   
 ### Evaluation options 
   * what is the micro-benchmark performance of read, write, append, and resets 
