@@ -88,6 +88,79 @@ Initial classification depends on the type, as shown above, directory nodes bloc
 
 F2FS has the possibility to provide an extension list (e.g., `mp3`,`mp4`,`gif`) during formatting of the file system, based on which F2FS assigns temperatures to files. Logically multimedia files, such as `mp4` data is likely written once and not modified again, hence it can directly be classified as cold data, which F2FS does through the extension list (which will be written to the superblock) and assigned during file creation time, which then calls the `set_file_temperature()` function.
 
+There are two default extension lists that are used by `mkfs.f2fs`, one for hot data, and a second for cold data. The hot data contains the following by default,
+
+```c
+const char *hot_ext_lists[] = {
+"db",
+
+#ifndef WITH_ANDROID
+    /* Virtual machines */
+    "vmdk", // VMware or VirtualBox
+    "vdi", // VirtualBox
+    "qcow2", // QEMU
+#endif
+    NULL
+    };
+```
+
+And the cold extension list contains several more (mainly multimedia file extensions),
+
+```c
+const char *media_ext_lists[] = {
+    "mp", // Covers mp3, mp4, mpeg, mpg
+    "wm", // Covers wma, wmb, wmv
+    "og", // Covers oga, ogg, ogm, ogv
+    "jp", // Covers jpg, jpeg, jp2
+
+    /* video */
+    "avi",
+    "m4v",
+    "m4p",
+    "mkv",
+    "mov",
+    "webm",
+
+    /* audio */
+    "wav",
+    "m4a",
+    "3gp",
+    "opus",
+    "flac",
+
+    /* image */
+    "gif",
+    "png",
+    "svg",
+    "webp",
+
+    /* archives */
+    "jar",
+    "deb",
+    "iso",
+    "gz",
+    "xz",
+    "zst",
+
+    /* others */
+    "pdf",
+    "pyc", // Python bytecode
+    "ttc",
+    "ttf",
+    "exe",
+
+    /* android */
+    "apk",
+    "cnt", // Image alias
+    "exo", // YouTube
+    "odex", // Android RunTime
+    "vdex", // Android RunTi 
+    "so",
+
+    NULL
+};
+```
+
 ### Reclassification
 
 As data in segments is being updated, dirty blocks are counted, and if the number of dirty blocks exceeds a threshold (`DEF_MIN_HOT_BLOCKS 16`), the inode for the flag is set to `FI_HOT_DATA`. During GC, any data that is being migrated is assigned to be `FI_COLD_DATA` (in its host inode), as it was not modified during the time it was in the segment, and hence can be again grouped with other cold data.
