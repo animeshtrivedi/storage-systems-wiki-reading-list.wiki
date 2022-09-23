@@ -92,7 +92,7 @@ There are two default extension lists that are used by `mkfs.f2fs`, one for hot 
 
 ```c
 const char *hot_ext_lists[] = {
-"db",
+    "db",
 
 #ifndef WITH_ANDROID
     /* Virtual machines */
@@ -100,8 +100,9 @@ const char *hot_ext_lists[] = {
     "vdi", // VirtualBox
     "qcow2", // QEMU
 #endif
+
     NULL
-    };
+};
 ```
 
 And the cold extension list contains several more (mainly multimedia file extensions),
