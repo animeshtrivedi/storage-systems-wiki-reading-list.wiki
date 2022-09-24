@@ -107,6 +107,85 @@ Flushes are issued by a background thread and can write multiple ".sst" files to
 RocksDB can be run and benchmarked in various configurations.
 The data for this section is at the moment a mirror from https://krien.github.io/notes/2022-07-17-benchmarking-rocksdb.html.
 
+## Interesting parameters for RocksDB
+RocksDB allows setting various options. To look for all options look at `include/rocksdb/options.h`, `include/rocksdb/advanced_options.h` and `include/rocksdb/convenience.h`. There are also "extra" internal options defined in `options/db_options.h` and `options/cf_options.h`. These two should not be altered by hand, but provide more in-depth knowledge about RocksDB (in other words, alter at your own risk). 
+We note down a few of the most interesting options.
+
+### Options for opening/creation:
+Set these options to determine how to open the database. For example, when/how to create.
+* options.create_if_missing: creates db if missing. Needs to be true on database creation. Can be used for persistency tests. If this is set to false, the database can not be recreated and must exist.
+* options.error_if_exists: Set to true if creating a NEW database. This prevents reloading if the database already exists.  
+
+### Options for paths/mounted devices:
+Set these options to force using a file system.
+* options.wal_dir: specify directory where WALs will be stored. Can be used to force database to use a file system. For example pointing to a directory mounted with F2FS.
+* options.db_log_dir: specifies the directory where info logs will be written. Can be used to avoid interference of info logs with the rest of the system.
+
+### Options essential for testing I/O:
+Please consider these options when testing storage.
+* options.write_buffer_size: size of the buffer that is used for the memtable. The bigger it is set, the more will be kept in RAM and the less flushes are needed (albeit larger flushes are done in the end). Set low to force a lot of I/O and making debugging your system easier.
+* options.target_file_size_base: the approximate size to use for files. This can be used to for example get SSTables to be approximately the size of an SSD zone.
+* options.target_file_size_multiplier: multiplier in file size for SSTables between levels.
+* options.max_bytes_for_level_multiplier: The difference in max bytes for each level. Can be used to tweak the step between levels.
+* options.compression: allows setting compression type. Set to `kNoCompression` in most cases, unless you want to test with compression on. There is compression support for Snappy, ZLib, BZip, LZ3, LZ4HCC, Xpres and ZSTD.
+* options.bottommost_compression: Set compression for last level. Disabled by default.
+* options.max_bytes_for_level_base: maximum size in bytes for a SSTable level from level 1 onwards
+* options.use_direct_io_for_flush_and_compaction: force flush and compaction to use direct I/O. No strange buffering when testing I/O.
+* options.use_direct_reads: please enable to force all reads (user and compaction) to go through DIRECT I/O. This is what you want for testing I/O.
+
+### Options for reliability/sync:
+These options determine the reliability. Lower reliability, means more in memory and less to storage in general.
+* options.use_fsync: Force all I/O to fsync. This prevents excessive buffering in WAL, which means lower performance, higher reliability and more storage I/O!
+
+### Options for controlling flushes/compactions:
+These options can be used to tweak background I/O.
+* options.level0_file_num_compaction_trigger: maximum number of Level0 SSTables before triggering compaction.
+* options.max_background_jobs: increment to allow for more flush/compaction threads. The default is 2, which is a bit low in 2022...
+* options.level0_slowdown_writes_trigger: slowdown writes when the number of L0 tables reaches this size. Prevents flooding L0.
+* options.level0_stop_writes_trigger: Stop all write I/O to level 0 to prevent flooding L0.
+
+### Options for WAL
+These options can be used to control WAL logic.
+* options.track_and_verify_wals_in_manifest: sets more checks for WALs. For example, sane erroring if a WAL misses or has incorrect size. Can be used for debugging.
+* options.max_total_wal_size: force flush memtables after WAL exceeds this size (default is sum[write_buffer * max_write_buffer_number] * 4).
+* options.WAL_ttl_seconds and options.WAL_size_limit_MB: these can be used to control WAL deletion. By default archived WAL logs are deleted asap. Setting these allows only deleting after a combined size is reached or a certain time has passed (ttl has precedence over size limit).
+* options.manual_wal_flush: ONLY allow manual WAL flushes. Can be used to investigate certain WAL patterns.
+
+### Options for Manifest
+These options can be used to control Manifest logic.
+* options.max_manifest_file_size: when the manifest reaches this size, a new one is created and the old one is deleted. Set this low to test the manifest file (default is 1G, which it will not reach unless you do large I/O). 
+* manifest_preallocation_size: preallocated file size for the manifest. By default is 4MB, which can be either too little or too much depending on the test case.
+
+### Misc options
+These options might be useful.
+* options.info_log_level: alter what is written to the info log (.LOG file).
+* options.max_open_files: allows increases amount of open files. This is useful if you want to test RocksDB with a lot of small files. This is not ideal behaviour for RocksDB, but sometimes we want to test the irrational :). For example, try setting target_file_size_base to 512 bytes and write 100GB, you will see that this is the option to increase. 
+* options.enable_pipelined_write: allow both writing to WAL and memtable at the same time (pipeline). Ordinarly, all writes go through WAL and THEN through memtable. This solves this inefficiency.
+* options.unordered_write, two_write_queues, allow_2pc: complicated option that allows for complicated persistency. It reorders some I/O and reduces consistency, but can increase speed.
+* options.allow_concurrent_memtable_write and options.enable_write_thread_adaptive_yield: concurrent writes to memtables.
+* options.num_levels: Allow using a different number of levels. This might be a good option to set if device is either very small or ZNS zones are very large.
+
+## Interesting parameters for db_bench
+* histogram: very important. Shows a histogram at the end of each benchmark, that represents latencies. This is a good tool to get tail latencies of the key-value store.  
+* num: number of key-value pairs. This is the parameter to set when testing for large I/O (e.g. TBs of data)
+* value_size: sets the value_size in bytes for each key-value pair. Can be used to check how well the store performs with different types of data. Can also be interesting to check the relation between e.g. blocksize and kv-pair size.
+* key_size: sets the key_size in bytes for a key-value pair. This is interesting for similar reasons as the value_size, but also because keys are used in the metadata of e.g. SSTables. When the key size becomes very large, so does the metadata that comes along with it. This can be used to test if the key-value store support large keys and what quantity.
+* threads: dependent on the benchmark. Generally means the client threads. For example for write benchmarks, it refers to concurrent client writes. 
+* use_existing_db: if set will use an already existing db. Some benchmarks require an existing db, others requires a new db. This parameter is good to set if multiple benchmarks will be run in series and they should continue on a dirty state.
+* compression_type: see options.compression. set it to `none` when you do not want compression.
+* write_buffer_size: see options.write_buffer_size.
+* use_direct_reads: see options.use_direct_reads. uses direct I/O for reads. A good parameter to set when you want to test storage.
+* use_direct_io_for_flush_and_compaction: see options.use_direct_io_for_flush_and_compaction. uses direct I/O for background operations. A good parameter to set when you want to test storage.
+* max_background_jobs: see options.max_background_jobs.
+* target_file_size_base: See options.target_file_size_base.
+* level0_file_num_compaction_trigger: See options.level0_file_num_compaction_trigger.
+* max_bytes_for_level_base:  See options.max_bytes_for_level_base.
+* max_bytes_for_level_multiplier: See options.max_bytes_for_level_multiplier.
+* target_file_size_multiplier:  See options.target_file_size_multiplier.
+* num_levels: see options.num_levels.
+* wal_dir: see options.wal_dir.
+* db_log_dir: see options.db_log_dir.
+
 ## Interesting workloads for db_bench
 db_bench comes with a lot of different benchmarks. It is possible to do multiple, by using "," in the argument. For example benchmarks="fillseq,fillrandom". Some benchmarks that I find interesting to test the underlying storage:
 * fillseq: fills key-value pairs in sequential order. Ideal to test a key-value store in alpha stage and to test random vs non-random I/O.
@@ -115,27 +194,7 @@ db_bench comes with a lot of different benchmarks. It is possible to do multiple
 * readwhilewriting: tests resource contention. It uses x readers that all try to read, while another process keeps writing. It can be used to test for excessive locking and scaling issues.
 * stats: returns the stats of the last run.
 In order to test big I/O, for example more than 1TB, and the intent is to test Garbage Collection, we recommend to check out the benchmark from ZenFS. This one writes 1TB of fillseq, followed by 1TB of fillrandom and then does 1 hour of readwhilewriting.
-
-## Interesting parameters for db_bench
-* num: number of key-value pairs. This is the parameter to set when testing for large I/O (e.g. TBs of data)
-* value_size: sets the value_size in bytes for each key-value pair. Can be used to check how well the store performs with different types of data. Can also be interesting to check the relation between e.g. blocksize and kv-pair size.
-* key_size: sets the key_size in bytes for a key-value pair. This is interesting for similar reasons as the value_size, but also because keys are used in the metadata of e.g. SSTables. When the key size becomes very large, so does the metadata that comes along with it. This can be used to test if the key-value store support large keys and what quantity.
-* compression_type: set it to `none` when you do not want compression.
-* write_buffer_size: size of the buffer that is used for the memtable. The bigger it is set, the more will be kept in RAM and the less flushes are needed (albeit larger flushes are done in the end). Set low to force a lot of I/O and making debugging your system easier.
-* histogram: very important. Shows a histogram at the end of each benchmark, that represents latencies. This is a good tool to get tail latencies of the key-value store.  
-* use_direct_reads: uses direct I/O for reads. A good parameter to set when you want to test storage.
-* use_direct_io_for_flush_and_compaction: uses direct I/O for background operations. A good parameter to set when you want to test storage.
-* max_background_jobs: can be used to tweak the maximum amount of background jobs that can be active. These threads can be used by e.g. compaction or flush threads, but might interfere with each other or the client threads.
-* target_file_size_base: the approximate size to use for files. This can be used to for example get SSTables to be approximately the size of an SSD zone.
-* level0_file_num_compaction_trigger: maximum number of Level0 SSTables before triggering compaction
-* max_bytes_for_level_base: maximum size in bytes for a SSTable level from level 1 onwards
-* max_bytes_for_level_multiplier: The difference in max bytes for each level. Can be used to tweak the step between levels.
-* target_file_size_multiplier: multiplier in file size for SSTables between levels.
-* threads: dependent on the benchmark. Generally means the client threads. For example for write benchmarks, it refers to concurrent client writes. 
-* use_existing_db: if set will use an already existing db. Some benchmarks require an existing db, others requires a new db. This parameter is good to set if multiple benchmarks will be run in series and they should continue on a dirty state.
-* num_levels: number of LSM-tree levels
-* wal_dir: specify directory where WALs will be stored. Can be used to force database to use a file system. For example pointing to a directory mounted with F2FS.
-* db_log_dir: specifies the directory where info logs will be written. Can be used to avoid interference of info logs with the rest of the system.
+* disable_auto_compactions: Set to true if you only want manual compactions. Ideal for full control.
 
 ## Example benchmark
 There are quite a few benchmark parameters to keep track of. Therefore, we present an example benchmark.
