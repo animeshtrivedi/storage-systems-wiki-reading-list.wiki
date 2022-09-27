@@ -84,6 +84,11 @@ struct nvme_command {
 From here we can extend our code to retrieve some more information from the command. This is again, very similar to how accessing in `C` is done.
 
 ```c
+BEGIN {
+    // Our zone size in 512B sectors
+    @ZONE_MASK = ~(4194304 - 1);
+}
+
 k:nvme_setup_cmd {
     $nvme_cmd = (struct nvme_command *)*(arg1+sizeof(struct request));
     $opcode = (uint8)$nvme_cmd->rw.opcode;
@@ -94,7 +99,7 @@ k:nvme_setup_cmd {
 }
 ```
 
-Notice several additions. Firstly, we get the opcode of the command. This indicates the type of operation and can be identified by
+Notice several additions. Firstly, we define global variables in the beginning of the script with `BEGIN`. Next, we get the opcode of the command. This indicates the type of operation and can be identified by
 
 ```c
 enum nvme_opcode {
@@ -123,6 +128,10 @@ Secondly, we now identify the sector number that the request is going to. These 
 It may also be beneficial to only collect commands that are for a particular device. For this bpftrace provides filters, which are checked whenever a probe is triggered. We can apply this by adding behind the probing function our filtering condition, which we match to the device with the name of "nvme0n2":
 
 ```c
+BEGIN {
+    // Our zone size in 512B sectors
+    @ZONE_MASK = ~(4194304 - 1);
+}
 k:nvme_setup_cmd / ((struct request *)arg1)->q->disk->disk_name == "nvme0n2" / {
     $nvme_cmd = (struct nvme_command *)*(arg1+sizeof(struct request));
     $opcode = (uint8)$nvme_cmd->rw.opcode;
@@ -138,6 +147,10 @@ k:nvme_setup_cmd / ((struct request *)arg1)->q->disk->disk_name == "nvme0n2" / {
 With this we can already collect statistics on the command, such as how many read/write commands are issued, how much data is being read/written, etc. For this we use global maps, which bpftrace uses to store data and which are provided as output when the script finishes. These are accessed with the `@` before the variable. Now, adding a simple counter for read operations we would do as follows:
 
 ```c
+BEGIN {
+    // Our zone size in 512B sectors
+    @ZONE_MASK = ~(4194304 - 1);
+}
 k:nvme_setup_cmd / ((struct request *)arg1)->q->disk->disk_name == "nvme0n2" / {
     $nvme_cmd = (struct nvme_command *)*(arg1+sizeof(struct request));
     $opcode = (uint8)$nvme_cmd->rw.opcode;
@@ -197,6 +210,10 @@ enum req_opf {
 Passthrough mode will set the opcode to `REQ_OP_DRV_OUT`. To identify the correct command operation we can add the following:
 
 ```c
+BEGIN {
+    // Our zone size in 512B sectors
+    @ZONE_MASK = ~(4194304 - 1);
+}
 k:nvme_setup_cmd / ((struct request *)arg1)->q->disk->disk_name == "nvme0n2" / {
     $nvme_cmd = (struct nvme_command *)*(arg1+sizeof(struct request));
     $opcode = (uint8)$nvme_cmd->rw.opcode;
@@ -289,6 +306,10 @@ This can be used for most structs we want to use (strangely `struct nvme_command
 Another key aspect is the tracing of the latency for commands. We will cover how we can measure the latency for zone reset commands. For this we simply add an additional kprobe for the completion of nvme requests `k:nvme_complete_rq` and add code to keep track of the time. Conveniently, bpftrace has primitives for tracing time.
 
 ```c
+BEGIN {
+    // Our zone size in 512B sectors
+    @ZONE_MASK = ~(4194304 - 1);
+}
 k:nvme_setup_cmd / ((struct request *)arg1)->q->disk->disk_name == "nvme0n2" / {
     $nvme_cmd = (struct nvme_command *)*(arg1+sizeof(struct request));
     $opcode = (uint8)$nvme_cmd->rw.opcode;
@@ -327,6 +348,7 @@ k:nvme_complete_rq / ((struct request *)arg0)->q->disk->disk_name == "nvme0n2" /
 
 // Let's cleanup maps we don't need
 END {
+    clear(@ZONE_MASK);
     clear(@reset_z_track_map);
     clear(@reset_lat_track_map);
 }
