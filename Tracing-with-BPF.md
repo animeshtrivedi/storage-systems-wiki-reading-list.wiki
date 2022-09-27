@@ -334,3 +334,29 @@ END {
 
 Notice the arguments for `nvme_complete_rq` are different. We have now added the probe to be triggered on the completion of an NVMe command. We initally keep track of the LBAS for a command, and its starting time, and upon completion match these back to the command id. We need to keep track of the LBAS because the completion may not contain that information anymore. After this we can do some cleanup to remove the unwanted maps, such that bpftrace won't print these when the script is done. This is achieved with the `END` function.
 
+## Getting Call Stacks
+
+It is also beneficial to see the call stack of operations. For this we can run bpftrace and tell it to provide us the stack for a particular probe. We can also run shorter BPF commands directly in a command, without a script.
+
+```bash
+user@stosys:~$ sudo bpftrace -e 'kprobe:nvme_setup_cmd / ((struct request *)arg1)->q->disk->disk_name == "nvme0n2" / { @[kstack] = count(); }'
+Attaching 1 probe...
+^C
+
+@[
+    nvme_setup_cmd+1
+    blk_mq_dispatch_rq_list+369
+    __blk_mq_do_dispatch_sched+186
+    blk_mq_do_dispatch_sched+64
+    __blk_mq_sched_dispatch_requests+259
+    blk_mq_sched_dispatch_requests+53
+    __blk_mq_run_hw_queue+59
+    blk_mq_run_work_fn+31
+    process_one_work+543
+    worker_thread+80
+    kthread+238
+    ret_from_fork+34
+]: 89
+```
+
+This shows the call stack for the `nvme_setup_cmd` call. It requires a command to the device to be issued while BPF is running (e.g., simply issuing a zone append operation with `echo "test" | sudo nvme zns zone-append /dev/nvme0n2 -z 4096`.
