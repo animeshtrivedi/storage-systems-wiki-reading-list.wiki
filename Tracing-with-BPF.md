@@ -1,0 +1,336 @@
+Often we need to measure performance of software in the software stack, such as the  Linux Block Layer. BPF (Berkeley Packet Filter) is a handy tool for exactly this scenario, allowing for detailed analysis of the software. While it was originally designed for networking, as the name implies, it is now present and usable for all major aspects of the Linux Kernel, especially with the introduction of the extended BPF (eBPF)
+
+At its core, with BPF we can code sandboxed applications to observe Kernel activity without having to modify the kernel source code or requiring to code and load custom kernel modules. With this we can code applications that insert monitoring probes into the Kernel without sacrificing on security. Besides being beneficial for performance profiling, and learning what actually goes on in the system, this is also useful for debugging of applications. In this post we will walk through an example of coding a BPF script for tracing of NVMe commands to ZNS (zoned namespace SSD, see here for more: [Zoned Storage Docs](https://zonedstorage.io/docs/introduction)). 
+
+In order to use BPF, the Kernel must have support for it and libraries have to be installed. See [here](https://github.com/iovisor/bpftrace/blob/master/INSTALL.md) for detailed install instructions. For more details about the BPF, consult their [webpage](https://ebpf.io/).
+
+## bpftrace Script
+
+For coding of tracing scripts, we will use [`bpftrace`](https://github.com/iovisor/bpftrace). It has an extensive guide on all code constructions, available [here](https://github.com/iovisor/bpftrace/blob/master/docs/reference_guide.md). We will cover only certain aspects of it, however quickly glancing over it will give a general impression on how to code with BPF.
+
+Firstly, bpftrace scripts have the `.bt` extension and can be run with `sudo bpftrace ./[script_path].bt` (which always requires root privileges). People familiar with `C` will have an easy time getting used to bpftrace, as the constructs are all very similar. This example walks through the process of how we coded a script for tracing several ZNS commands, available [here](https://github.com/nicktehrany/zns.trace/blob/master/trace.bt).
+
+### kbprobes
+
+A `kbprobe` is the what we will utilize for identifying ZNS commands. These probes are triggered whenever a kernel function is called. Therefore, when we insert a kprobe for a particular function in the kernel, it will get triggered once the function is called, and from there we can extract the functions' arguments, take timing measurements if we want to trace call duration, and analyze its call stack.
+
+In order to see available functions that we can use we can run
+
+```bash
+user@stosys:~/src/BPF-Stosys-scripts$ sudo bpftrace -l | grep nvme_setup
+kprobe:__traceiter_nvme_setup_cmd
+kprobe:nvme_setup_cmd
+kprobe:nvme_setup_discard
+kprobe:nvme_setup_host_mem
+kprobe:nvme_setup_io_queues
+kprobe:nvme_setup_zone_mgmt_send
+tracepoint:nvme:nvme_setup_cmd
+```
+
+From here we can see that we can use the `nvme_setup_cmd` to insert our kprobe and call it every time an NVMe command is setup. Now we need to know how this command looks like (what arguments it takes), such that we can disassemble it and take what information we need. We can do this with by looking at the Kernel source code, where we find the following (nvme source code, core.c:912):
+
+```c
+blk_status_t nvme_setup_cmd(struct nvme_ns *ns, struct request *req)
+{
+     struct nvme_command *cmd = nvme_req(req)->cmd;
+```
+
+showing us that the command has 2 arguments. Next, we can retrieve the information that is stored in the `nvme_command *cmd` pointer. To do this, we can create our probe that stores the command in a local variable (these are referred to as scratch variables in BPF and have a `$` before them, only valid in local scope of the probe).
+
+```bash
+// k: indicates it is a kprobe
+k:nvme_setup_cmd {
+    $nvme_cmd = (struct nvme_command *)*(arg1+sizeof(struct request));
+}
+```
+
+We can see the notion is similar to `C`. Next, we'll retrieve some information of the command fields.
+
+### Dissecting NVMe Commands
+
+The function call had 2 arguments, where the second one is of type `struct request`, hence we can go to the address of the second argument (arg1, is provided as a primitive by bpftrace to access the second argument) and add to it the size of the `struct request`. We are then at the address of the `struct nvme_command` which we can cast and store. Now, we want to dissect the command, which we can do by identifying the structure of `struct nvme_command`:
+
+```c
+struct nvme_command {
+	union {
+		struct nvme_common_command common;
+		struct nvme_rw_command rw;
+		struct nvme_identify identify;
+		struct nvme_features features;
+		struct nvme_create_cq create_cq;
+		struct nvme_create_sq create_sq;
+		struct nvme_delete_queue delete_queue;
+		struct nvme_download_firmware dlfw;
+		struct nvme_format_cmd format;
+		struct nvme_dsm_cmd dsm;
+		struct nvme_write_zeroes_cmd write_zeroes;
+		struct nvme_zone_mgmt_send_cmd zms;
+		struct nvme_zone_mgmt_recv_cmd zmr;
+		struct nvme_abort_cmd abort;
+		struct nvme_get_log_page_command get_log_page;
+		struct nvmf_common_command fabrics;
+		struct nvmf_connect_command connect;
+		struct nvmf_property_set_command prop_set;
+		struct nvmf_property_get_command prop_get;
+		struct nvmf_auth_common_command auth_common;
+		struct nvmf_auth_send_command auth_send;
+		struct nvmf_auth_receive_command auth_receive;
+		struct nvme_dbbuf dbbuf;
+		struct nvme_directive_cmd directive;
+	};
+};
+```
+
+From here we can extend our code to retrieve some more information from the command. This is again, very similar to how accessing in `C` is done.
+
+```c
+k:nvme_setup_cmd {
+    $nvme_cmd = (struct nvme_command *)*(arg1+sizeof(struct request));
+    $opcode = (uint8)$nvme_cmd->rw.opcode;
+
+    $secnum = $nvme_cmd->rw.slba;
+    // Bitwise And to get zone starting LBA with zone MASK
+    $zlbas = ($secnum & @ZONE_MASK);
+}
+```
+
+Notice several additions. Firstly, we get the opcode of the command. This indicates the type of operation and can be identified by
+
+```c
+enum nvme_opcode {
+    nvme_cmd_flush          = 0x00,
+    nvme_cmd_write          = 0x01,
+    nvme_cmd_read           = 0x02,
+    nvme_cmd_write_uncor    = 0x04,
+    nvme_cmd_compare        = 0x05,
+    nvme_cmd_write_zeroes   = 0x08,
+    nvme_cmd_dsm            = 0x09,
+    nvme_cmd_verify         = 0x0c,
+    nvme_cmd_resv_register  = 0x0d,
+    nvme_cmd_resv_report    = 0x0e,
+    nvme_cmd_resv_acquire   = 0x11,
+    nvme_cmd_resv_release   = 0x15,
+    nvme_cmd_zone_mgmt_send = 0x79,
+    nvme_cmd_zone_mgmt_recv = 0x7a,
+    nvme_cmd_zone_append    = 0x7d,
+}
+```
+
+Secondly, we now identify the sector number that the request is going to. These are given in the respective sector addressing of the device. Lastly, and this particular to ZNS devices, we want to identify into what zone the specific address maps. For this we can simply take the mask of the zone and calculate the beginning LBA of that zone. The zone mask is simply the size of the zone (in sectors) - 1 to which we apply a bitwise NOT. We then apply a bitwise AND of the zone mask and the address, and we get the zone LBAS (starting LBA) as the result. This works because by taking the zone size - 1 and flipping all bits, we set the bits such that when we apply the bitwise AND, all bits are invalidated past the zone LBAS.
+
+### Filtering Commands per Device
+
+It may also be beneficial to only collect commands that are for a particular device. For this bpftrace provides filters, which are checked whenever a probe is triggered. We can apply this by adding behind the probing function our filtering condition, which we match to the device with the name of "nvme0n2":
+
+```c
+k:nvme_setup_cmd / ((struct request *)arg1)->q->disk->disk_name == "nvme0n2" / {
+    $nvme_cmd = (struct nvme_command *)*(arg1+sizeof(struct request));
+    $opcode = (uint8)$nvme_cmd->rw.opcode;
+
+    $secnum = $nvme_cmd->rw.slba;
+    // Bitwise And to get zone starting LBA with zone MASK
+    $zlbas = ($secnum & @ZONE_MASK);
+}
+```
+
+### Collecting Statistics
+
+With this we can already collect statistics on the command, such as how many read/write commands are issued, how much data is being read/written, etc. For this we use global maps, which bpftrace uses to store data and which are provided as output when the script finishes. These are accessed with the `@` before the variable. Now, adding a simple counter for read operations we would do as follows:
+
+```c
+k:nvme_setup_cmd / ((struct request *)arg1)->q->disk->disk_name == "nvme0n2" / {
+    $nvme_cmd = (struct nvme_command *)*(arg1+sizeof(struct request));
+    $opcode = (uint8)$nvme_cmd->rw.opcode;
+
+    $secnum = $nvme_cmd->rw.slba;
+    // Bitwise And to get zone starting LBA with zone MASK
+    $zlbas = ($secnum & @ZONE_MASK);
+
+    if($opcode == nvme_cmd_read) {
+        // Count the commands per zone
+        @z_rw_ctr_map[$zlbas]++;
+    }
+}
+```
+
+This stores a counter for each zone.
+
+### NVMe in Passthrough
+
+When the NVMe device is used in passthrough mode, flags such as as zone resets are not identifiable in this way, requiring to look further into the command arguments. For this, we can use the request operation flag to identify zone reset commands. These flags can similarly be used to track zone management commands (e.g., opening/closing zones).
+
+```c
+enum req_opf {
+    /* read sectors from the device */
+    REQ_OP_READ     = 0,
+    /* write sectors to the device */
+    REQ_OP_WRITE        = 1,
+    /* flush the volatile write cache */
+    REQ_OP_FLUSH        = 2,
+    /* discard sectors */
+    REQ_OP_DISCARD      = 3,
+    /* securely erase sectors */
+    REQ_OP_SECURE_ERASE = 5,
+    /* write the zero filled sector many times */
+    REQ_OP_WRITE_ZEROES = 9,
+    /* Open a zone */
+    REQ_OP_ZONE_OPEN    = 10,
+    /* Close a zone */
+    REQ_OP_ZONE_CLOSE   = 11,
+    /* Transition a zone to full */
+    REQ_OP_ZONE_FINISH  = 12,
+    /* write data at the current zone write pointer */
+    REQ_OP_ZONE_APPEND  = 13,
+    /* reset a zone write pointer */
+    REQ_OP_ZONE_RESET   = 15,
+    /* reset all the zone present on the device */
+    REQ_OP_ZONE_RESET_ALL   = 17,
+
+    /* Driver private requests */
+    REQ_OP_DRV_IN       = 34,
+    REQ_OP_DRV_OUT      = 35,
+
+    REQ_OP_LAST,
+};
+```
+
+Passthrough mode will set the opcode to `REQ_OP_DRV_OUT`. To identify the correct command operation we can add the following:
+
+```c
+k:nvme_setup_cmd / ((struct request *)arg1)->q->disk->disk_name == "nvme0n2" / {
+    $nvme_cmd = (struct nvme_command *)*(arg1+sizeof(struct request));
+    $opcode = (uint8)$nvme_cmd->rw.opcode;
+
+    $secnum = $nvme_cmd->rw.slba;
+    // Bitwise And to get zone starting LBA with zone MASK
+    $zlbas = ($secnum & @ZONE_MASK);
+
+    if($opcode == nvme_cmd_read) {
+        // Count the commands per zone
+        @z_rw_ctr_map[$zlbas]++;
+    }
+
+    $cmd = (((struct request *)arg1)->cmd_flags & REQ_OP_MASK);
+    if((($cmd == REQ_OP_DRV_OUT && $opcode == nvme_cmd_zone_mgmt_send) && $nvme_cmd->zms.zsa == NVME_ZONE_RESET)) {
+        @z_reset_ctr_map[$zlbas]++;
+    }
+}
+```
+
+Here we check if the opcode is set with passthrough mode, and a zns management command is being issued. We then take the zone management flags to identify the operation. To identify the `$cmd` we now take the `struct command*` of the function. We retrieve the structure for this with
+
+```bash
+user@stosys:~/src/BPF-Stosys-scripts$ sudo bpftrace -lv "struct request"
+struct request {
+        struct request_queue *q;
+        struct blk_mq_ctx *mq_ctx;
+        struct blk_mq_hw_ctx *mq_hctx;
+        unsigned int cmd_flags;
+        req_flags_t rq_flags;
+        int tag;
+        int internal_tag;
+        unsigned int timeout;
+        unsigned int __data_len;
+        sector_t __sector;
+        struct bio *bio;
+        struct bio *biotail;
+        union {
+                struct list_head queuelist;
+                struct request *rq_next;
+        };
+        struct block_device *part;
+        u64 alloc_time_ns;
+        u64 start_time_ns;
+        u64 io_start_time_ns;
+        short unsigned int wbt_flags;
+        short unsigned int stats_sectors;
+        short unsigned int nr_phys_segments;
+        short unsigned int nr_integrity_segments;
+        struct bio_crypt_ctx *crypt_ctx;
+        struct blk_crypto_keyslot *crypt_keyslot;
+        short unsigned int write_hint;
+        short unsigned int ioprio;
+        enum mq_rq_state state;
+        atomic_t ref;
+        long unsigned int deadline;
+        union {
+                struct hlist_node hash;
+                struct llist_node ipi_list;
+        };
+        union {
+                struct rb_node rb_node;
+                struct bio_vec special_vec;
+                void *completion_data;
+        };
+        union {
+                struct {
+                        struct io_cq *icq;
+                        void *priv[2];
+                } elv;
+                struct {
+                        unsigned int seq;
+                        struct list_head list;
+                        rq_end_io_fn *saved_end_io;
+                } flush;
+        };
+        union {
+                struct __call_single_data csd;
+                u64 fifo_time;
+        };
+        rq_end_io_fn *end_io;
+        void *end_io_data;
+};
+``` 
+
+This can be used for most structs we want to use (strangely `struct nvme_command` doesn't work there). In any case if it does not exist we can check the Kernel source code. With the request we can now count the number of zone resets being issued, even if the ZNS device is in passthrough mode.
+
+### Tracing Operation Latency
+
+Another key aspect is the tracing of the latency for commands. We will cover how we can measure the latency for zone reset commands. For this we simply add an additional kprobe for the completion of nvme requests `k:nvme_complete_rq` and add code to keep track of the time. Conveniently, bpftrace has primitives for tracing time.
+
+```c
+k:nvme_setup_cmd / ((struct request *)arg1)->q->disk->disk_name == "nvme0n2" / {
+    $nvme_cmd = (struct nvme_command *)*(arg1+sizeof(struct request));
+    $opcode = (uint8)$nvme_cmd->rw.opcode;
+
+    $secnum = $nvme_cmd->rw.slba;
+    // Bitwise And to get zone starting LBA with zone MASK
+    $zlbas = ($secnum & @ZONE_MASK);
+
+    if($opcode == nvme_cmd_read) {
+        // Count the commands per zone
+        @z_rw_ctr_map[$zlbas]++;
+    }
+
+    $cmd = (((struct request *)arg1)->cmd_flags & REQ_OP_MASK);
+    if($cmd == REQ_OP_ZONE_RESET || (($cmd == REQ_OP_DRV_OUT && $opcode == nvme_cmd_zone_mgmt_send) && $nvme_cmd->zms.zsa == NVME_ZONE_RESET)) {
+        @z_reset_ctr_map[$zlbas]++;
+
+        // Store the starting lba and time in a map indexed by the ID of the command 
+        $cmdid = ((struct request *)arg1)->tag;
+        @reset_z_track_map[$cmdid] = $zlbas;
+        @reset_lat_track_map[$cmdid] = nsecs; // nsecs is the bpftrace primitive to get the time
+    }
+}
+
+k:nvme_complete_rq / ((struct request *)arg0)->q->disk->disk_name == "nvme0n2" / {
+    $nvme_cmd = (struct nvme_command *)*(arg0+sizeof(struct request));
+    $opcode = (uint8)$nvme_cmd->rw.opcode;
+    $cmd = (((struct request *)arg0)->cmd_flags & REQ_OP_MASK);
+
+    if($cmd == REQ_OP_ZONE_RESET || (($cmd == REQ_OP_DRV_OUT && $opcode == nvme_cmd_zone_mgmt_send) && $nvme_cmd->zms.zsa == NVME_ZONE_RESET)) {
+        $cmdid = ((struct request *)arg0)->tag;
+        $zlbas = @reset_z_track_map[$cmdid];
+        @z_reset_lat_map[$zlbas, @z_reset_ctr_map[$zlbas]] = nsecs - @reset_lat_track_map[$cmdid];
+    }
+}
+
+// Let's cleanup maps we don't need
+END {
+    clear(@reset_z_track_map);
+    clear(@reset_lat_track_map);
+}
+```
+
+Notice the arguments for `nvme_complete_rq` are different. We have now added the probe to be triggered on the completion of an NVMe command. We initally keep track of the LBAS for a command, and its starting time, and upon completion match these back to the command id. We need to keep track of the LBAS because the completion may not contain that information anymore. After this we can do some cleanup to remove the unwanted maps, such that bpftrace won't print these when the script is done. This is achieved with the `END` function.
+
