@@ -44,11 +44,11 @@ k:nvme_setup_cmd {
 }
 ```
 
-We can see the notion is similar to `C`. Next, we'll retrieve some information of the command fields.
+We can see the notion is similar to `C`. Next, we'll retrieve some information of the command fields. The function call had 2 arguments, where the second one is of type `struct request`, hence we can go to the address of the second argument (arg1, is provided as a primitive by bpftrace to access the second argument) and add to it the size of the `struct request`. We are then at the address of the `struct nvme_command` which we can cast and store. 
 
 ### Dissecting NVMe Commands
 
-The function call had 2 arguments, where the second one is of type `struct request`, hence we can go to the address of the second argument (arg1, is provided as a primitive by bpftrace to access the second argument) and add to it the size of the `struct request`. We are then at the address of the `struct nvme_command` which we can cast and store. Now, we want to dissect the command, which we can do by identifying the structure of `struct nvme_command`:
+Now, we want to dissect the command, which we can do by identifying the structure of `struct nvme_command`:
 
 ```c
 struct nvme_command {
