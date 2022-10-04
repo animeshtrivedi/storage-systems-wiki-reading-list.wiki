@@ -10,6 +10,7 @@ In order to build an effective LFS for flash-based storage, F2FS relies on sever
 
 The disk layout aims to minimize random writes (although they are not fully eliminated for some components).
 ![Screenshot_2022-09-22_17-10-58](https://user-images.githubusercontent.com/44246280/191784972-e90ab568-f86b-4747-b008-2cbdfa4a50ce.jpeg)
+[[1]](#1)
 
 ### Superblock
 
@@ -212,6 +213,16 @@ This will simply `cat` all the statistics F2FS currently has (it includes severa
 ```
 cat /sys/kernel/debug/f2fs/status | grep -A5 "GC"
 ```
+
+## F2FS with ZNS Devices
+
+F2FS is one of the few file systems currently supporting ZNS devices (BetrFS integration is in progress at the moment). For it to handle the zone concept, a few changes were required.
+
+It must handle the zone capacity, which can be less than or equal to the zone size, however can also be a value that is not a multiple of 2. For this, F2FS has added flags to mark segments as partially usable, or the already existing flag which marks it as not usable. For the segment that crosses the zone capacity boundary, it is marked as partially usable, up to the zone capacity, and the remaining segments in the zone are marked as unusable.
+
+Since we have information on the erase unit of ZNS devices (a zone), F2FS assigns the number of segments in a section to be equal to the zone size. For instance, a device with a 2GiB zone size will have the default 2MiB segment size, and a section size that contains 1024 segments (so 2GiB). The F2FS zone is then equal to a single section, hence aligning it to the erase unit of the device. Different hotness classification from the multi-headed logging is assigned to different F2FS zones, hence also aligning to different erase blocks on the device with ZNS. Recall, GC happens at the unit of a segment, moving valid blocks from from a single segment per GC call. On ZNS, once a section contains no more valid and usable segments, it can be erased.
+
+Furthermore, F2FS with ZNS requires the conventional device to be used for metadata (superblock, NAT, SIT, etc.). The main area, where the segments for data (node and file data) start, begins on the ZNS device. This does not span across conventional device - ZNS device boundaries, even though F2FS treats the devices as a single contiguous address space. 
 
 ## Resources
 
