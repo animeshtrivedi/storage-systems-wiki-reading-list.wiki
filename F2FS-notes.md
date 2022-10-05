@@ -178,12 +178,12 @@ These hints set the VFS inode, from which F2FS retrieves the flag set and assign
  * Valid hint values for F_{GET,SET}_RW_HINT. 0 is "not set", or can be
  * used to clear any hints previously set.
  */
-#define RWH_WRITE_LIFE_NOT_SET	0
-#define RWH_WRITE_LIFE_NONE	1
-#define RWH_WRITE_LIFE_SHORT	2
-#define RWH_WRITE_LIFE_MEDIUM	3
-#define RWH_WRITE_LIFE_LONG	4
-#define RWH_WRITE_LIFE_EXTREME	5
+#define RWH_WRITE_LIFE_NOT_SET    0
+#define RWH_WRITE_LIFE_NONE       1
+#define RWH_WRITE_LIFE_SHORT      2
+#define RWH_WRITE_LIFE_MEDIUM     3
+#define RWH_WRITE_LIFE_LONG       4
+#define RWH_WRITE_LIFE_EXTREME    5
 ```
 
 From which F2FS utilizes the following hints to assign hotness of segments:
