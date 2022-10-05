@@ -171,6 +171,37 @@ As data in segments is being updated, dirty blocks are counted, and if the numbe
 
 Furthermore, hints can be passed from user-space to the file system. Linux employs several hints for lifetime of file (see [here](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/include/uapi/linux/fcntl.h#n56)). F2FS uses [`fcntl()`](https://man7.org/linux/man-pages/man2/fcntl.2.html) to take a hint about hot/cold files and utilizes this to classify the data as hot/cold.
 
+These hints set the VFS inode, from which F2FS retrieves the flag set and assigns it to the respective segment. Possible hints are:
+
+```c
+/*
+ * Valid hint values for F_{GET,SET}_RW_HINT. 0 is "not set", or can be
+ * used to clear any hints previously set.
+ */
+#define RWH_WRITE_LIFE_NOT_SET	0
+#define RWH_WRITE_LIFE_NONE	1
+#define RWH_WRITE_LIFE_SHORT	2
+#define RWH_WRITE_LIFE_MEDIUM	3
+#define RWH_WRITE_LIFE_LONG	4
+#define RWH_WRITE_LIFE_EXTREME	5
+```
+
+From which F2FS utilizes the following hints to assign hotness of segments:
+
+```c
+int f2fs_rw_hint_to_seg_type(enum rw_hint hint)
+{
+    switch (hint) {
+        case WRITE_LIFE_SHORT:
+            return CURSEG_HOT_DATA;
+        case WRITE_LIFE_EXTREME:
+            return CURSEG_COLD_DATA;
+        default:
+            return CURSEG_WARM_DATA;
+    }
+}
+```
+
 ## Using F2FS with ZNS
 
 With the standardization of NVMe ZNS SSD, F2FS was and still is one of the only file systems to support these new devices (BetrFS Support in the Kernel is on the way!). In order to integrate ZNS into F2FS, it did not require many changes, since it largely adheres to append-only writes, as are necessitated by ZNS. The only changes were that segments can be only partially usable, since the capacity of zones can be smaller than the zone size, and may not be a multiple of 2MiB. Such segments on the zone capacity boundaries are then simply marked as partially usable up to the zone capacity, and segments between zone capacity and the zone size are marked as not usable. Secondly, it still requires a conventional block device, which is randomly writable, for the metadata (superblock, CP, NAT, SIT, and SSA), since it cannot do random updates on ZNS. For more detail on ZNS integration into F2FS, see [[3]](#3). The main area, where the segments for data (node and file data) start, begins on the ZNS device. This does not span across conventional device - ZNS device boundaries, even though F2FS treats the devices as a single contiguous address space. 
