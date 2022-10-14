@@ -44,3 +44,49 @@ Q: What does the layout look like? where do the different files end up?
 Q: Overall goal to answer: When does the passing of better hints at file creation time benefit the performance
 
 Q: What other application can be used to test the files ystem's performance?
+
+## Storage Meeting Notes Oct 7
+
+### Niels
+
+Influx DB: https://cs.ulb.ac.be/public/_media/teaching/influxdb_2017.pdf. Store arrays in rows.
+
+ClickHouse DB has better performance.
+
+Facebook 2015: Hbase
+
+Use B+ tree? Where to build the tree?
+
+Deploy the databases mentioned above and run benchmarks.
+
+### Weibe
+
+(TODO: Find the paper) Use tree structure to find a file.
+
+User-space file systems are easier to implement and debug. So try 
+
+ufs exposes a set of calls to user space, and a large par of it is implemented in user space, such as page tables. A possible solution is to expose kernel API to user space.
+
+Implement fs in user space as much as possible?
+
+TODO: Make a slide in two weeks, one or two page.
+
+### Nick
+
+File allocation for RocksDB: Check wiki page for detailed description.
+
+There are 6 lifetime hints, only 3 are used: short, medium, extreme for hot, warm and cold.
+
+SST structures ends in different segments(cold or warm segment). Check what and where happens(In rocks DB or f2fs?).
+
+Hints:
+
+* Hotness classfication
+* Lifecycle
+
+### Krijn
+
+Test SPDK performance on ZNS, use callback for trace.
+
+Use BPF: Check te wiki doc for more details.
+
