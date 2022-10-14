@@ -1,5 +1,12 @@
 Notes on fio.
 
+# io_uring
+Io_uring comes with a number of options, which can make a significant difference:
+* hipri: use polling mode. In general, enable for fast devices.
+* sqthread_poll: use a separate kernel thread for polling. This is easy to spot in e.g. `htop`. Each thread will require one extra kernel thread, so be careful with the number of available cores.
+* sqthread_poll_cpu: define what cpu(s) to use for the kernel polling thread. This gives more fine-grained control over the kernel thread behaviour, but you need to be careful that you set it properly.
+* fixedbufs: reuse buffers for direct I/O. Think about not needing to free/malloc each time. Not sure why this is not default.
+*registerfiles: Register files beforehand, removing some overhead. 
 
 # How to use ZNS within Fio
 Fio allows for ZNS by setting `--zonemode=zbd`. Be careful, if you do not set this mode and use `--direct=0` the device will hang and you will have to wait very long for the device to become usable again or restart the machine.
@@ -8,7 +15,7 @@ There are a few things to know about:
 * You can NOT use a high queue depth for writes, unless you use a scheduler. When using QD>1 ensure that you the sheduler is `mq-deadline` and not `none`.
 * You MUST reset zones manually before starting the test. This is not done by fio and fio will not know what to do. Fio does not keep track of zones that are already open. Therefore, it will think that fewer zones are open/active than truly are there. The result is that the max can be reached and threads will fail (sometimes silently).
 * You can specify the maximum number of open zones manually with `max_open_zones`. This only is used from WITHIN Fio, so it is an arbitrary constraint, but can generally not be more than is allowed by the device. You can use this to force fio to use less zone. You can further limit this to each job with `job_max_open_zones`, so that some jobs will have access to less/more zones. You can also try to break the device by doing `--ignore_zone_limits=1`.
-* You can try to use an ordinary block device like a ZNS device. Then you must set `max_open_zones`, but also the zone size and capacity `zonesize `zonecapacity`.
+* You can try to use an ordinary block device like a ZNS device. Then you must set `max_open_zones`, but also the zone size and capacity `zonesize` `zonecapacity`.
 * Reads are always a bit special. It is recommend to write before you read, because devices can be smart and ignore the request (if it is empty). This can be partially circumvented by setting `read_beyond_wp=1`. This allows reading the empty parts of zones as well.
 * You can create GC like patterns. By default FIO only resets zones sporadically. In order, to be accurate to applications that use GC, this can be faked. You can set `zone_reset_threshold` to indicate the minimum treshold (lba to dataset size) before GC kicks in and `zone_reset_frequency` to control the frequency of resets (1/zone_reset_frequency).  
 * There is a new unit. Use it, it makes your life easier. You can use a size unit for zones `z`, apart from only `%` and `K`,`M`,`G`. 
