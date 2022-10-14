@@ -1,5 +1,12 @@
 Notes on fio.
 
+# NUMA
+It is advisable to use the same NUMA node for the fio threads as the node that is used for the storage devices used.
+This can be done with `numactl -N <x> -m <x> -C <x> fio ....` with x the node(s). However, while monitoring fio it was noticed that this is not always respected and threads spawned outside of the specified nodes. Therefore, it is recommended to set numa nodes from within fio (as well). This can be done with:
+* numa_cpu_nodes: set the allowed NUMA nodes that fio can use for forks/threads.
+* numa_mem_policy: set NUMA memory policy (m in numactl). You can try to use the default policy for a node, prefer using memory of one node, interleave nodes or bind nodes. In general bind is easier to reason about, because it limits fio to a few (or one) NUMA nodes.
+For example, say the NVMe device you use, is on NUMA node 0. Then you can try `--numa_cpu_nodes=0 --numa_mem_policy=bind:0`.
+
 # io_uring
 Io_uring comes with a number of options, which can make a significant difference:
 * hipri: use polling mode. In general, enable for fast devices.
