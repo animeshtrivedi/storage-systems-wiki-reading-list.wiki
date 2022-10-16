@@ -46,3 +46,60 @@ For example on file deletion, Fio might decide to reset the zone as well. And on
 * Report zone: this is done 
 
 In short, Fio has its own _custom_ ZNS behaviour. That is something to be aware of.
+
+# fio with write hints
+
+With file systems, such as F2FS, files can be given hints on the lifetime of the file. Based on these, the file system can make more appropriate decisions on data placement, such as grouping hot on cold data, as is the case in F2FS. Hints set the inode in VFS, from which the file system picks up the information. The following hints are then possible
+
+```c
+#ifdef FIO_HAVE_WRITE_HINT
+        {
+                .name   = "write_hint",
+                .lname  = "Write hint",
+                .type   = FIO_OPT_STR,
+                .off1   = offsetof(struct thread_options, write_hint),
+                .help   = "Set expected write life time",
+                .category = FIO_OPT_C_ENGINE,
+                .group  = FIO_OPT_G_INVALID,
+                .posval = {
+                          { .ival = "none",
+                            .oval = RWH_WRITE_LIFE_NONE,
+                          },
+                          { .ival = "short",
+                            .oval = RWH_WRITE_LIFE_SHORT,
+                          },
+                          { .ival = "medium",
+                            .oval = RWH_WRITE_LIFE_MEDIUM,
+                          },
+                          { .ival = "long",
+                            .oval = RWH_WRITE_LIFE_LONG,
+                          },
+                          { .ival = "extreme",
+                            .oval = RWH_WRITE_LIFE_EXTREME,
+                          },
+                },
+        },
+#endif
+```
+
+The setting of write hints for files relies on `F_SET_RW_HINT` in `fcntl()` to pass the hint. There is an additional `F_SET_FILE_RW_HINT`, which sets the write hint of the file descriptor. However, this hint has been removed in Kernel 5.17+ (see [here](https://github.com/torvalds/linux/commit/7b12e49669c99f63bc12351c57e581f1f14d4adf). Fio still uses this flag for direct I/O, if the `--direct=1` flag is passed to fio. Only buffered commands (without direct I/O) use the `F_SET_RW_HINT`. Thankfully, we can easily modify fio code to only use `F_SET_RW_HINT`, regardless of buffered or direct I/O. This is achieved with the following change (requires only deleting 3 lines of code):
+
+```c
+user@stosys:~/src/fio$ git diff ioengines.c
+diff --git a/ioengines.c b/ioengines.c
+index e2316ee4..525cbcd1 100644
+--- a/ioengines.c
++++ b/ioengines.c
+@@ -587,9 +587,6 @@ int td_io_open_file(struct thread_data *td, struct fio_file *f)
+                 * the file descriptor. For buffered IO, we need to set
+                 * it on the inode.
+                 */
+-               if (td->o.odirect)
+-                       cmd = F_SET_FILE_RW_HINT;
+-               else
+                cmd = F_SET_RW_HINT;
+
+                if (fcntl(f->fd, cmd, &hint) < 0) {
+```
+
+Now we can easily pass file hints with buffered or direct I/O, and give the file system more information on better data placement. This is for instance beneficial if benchmarking the file system performance under heavy workloads that only write hot data, which would better group the file data and cause less GC in file system like F2FS.
