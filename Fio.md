@@ -28,6 +28,25 @@ There are a few things to know about:
 * There is a new unit. Use it, it makes your life easier. You can use a size unit for zones `z`, apart from only `%` and `K`,`M`,`G`. 
 * Fio can set the scheduler for you. You do not need to write to `/sys/block/nvmeX/queue/scheduler`. You can use `--scheduler=none` or `--scheduler=mq-deadline` instead.
 
+If fio is set to provide results in json output, with `--output-format=json` enabled, fio by default does not provide the number of zone resets completed, albeit counting them. Therefore, a simple addition to the fio code also adds the number of zone resets to the json data.
+
+```c
+user@stosys:~/src/fio$ git diff
+diff --git a/stat.c b/stat.c
+index 949af5ed..8e1bcba8 100644
+--- a/stat.c
++++ b/stat.c
+@@ -1705,6 +1705,8 @@ static struct json_object *show_thread_status_json(struct thread_stat *ts,
+        if (opt_list)
+                json_add_job_opts(root, "job options", opt_list);
+
++       json_object_add_value_int(root, "zone_resets", ts->nr_zone_resets);
++
+        add_ddir_status_json(ts, rs, DDIR_READ, root);
+        add_ddir_status_json(ts, rs, DDIR_WRITE, root);
+        add_ddir_status_json(ts, rs, DDIR_TRIM, root);
+```
+
 # Fio, ZNS and SPDK
 When the SPDK plugin is used, ZNS can be used as well. SPDK comes with more options for zone devices, but there are some things to think about:
 * You can not set a scheduler, so you can never write with QD > 1.
