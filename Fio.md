@@ -123,3 +123,12 @@ index e2316ee4..525cbcd1 100644
 ```
 
 Now we can easily pass file hints with buffered or direct I/O, and give the file system more information on better data placement. This is for instance beneficial if benchmarking the file system performance under heavy workloads that only write hot data, which would better group the file data and cause less GC in file system like F2FS.
+
+# How to read fio's performance results
+At the end of a run fio reports various metrics. Typically it contains a latency overview.
+This latency overview is not stable between storage engines and requires careful consideration.
+The following three latency metrics (can) be reported:
+* slat: submission latency. The latency of submitting I/O. Not present in synchronous engines.
+* clat: completion latency. The latency of completion I/O. Can be close to 0 based on the engine and for most engines is the latency of 1 operation, but with io_uring and sqthread_poll this latency represents the time of the entire run?
+* lat: the total latency of 1 I/O request. In most cases this should be equal to slat+clat.
+In general, before copying the latency results blindly, investigate the ioengine and options used. 
