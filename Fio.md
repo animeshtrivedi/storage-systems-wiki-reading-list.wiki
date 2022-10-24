@@ -10,7 +10,7 @@ For example, say the NVMe device you use, is on NUMA node 0. Then you can try `-
 It is also possible to pin specific CPUs. This can be useful to see single core performance. In fio you can pin a core with:
 * cpumask: Set the CPU mask to use. For example `00000001` for the first core.
 
-However, setting it through fio might not be totally trustworthy. Also try out `numactl -C <x>` with x the cores or `sudo taskset --cpu-list <x>` with x the cores separated by commas. This allows forcing fio to pin a few cores. If even this does not work, you need to alter boot parameters.
+However, setting it through fio might not be totally trustworthy. Also try out `numactl -C <x>` with x the cores or `taskset --cpu-list <x>` with x the cores separated by commas. This allows forcing fio to pin a few cores. If even this does not work, you need to alter boot parameters.
 
 # io_uring
 Io_uring comes with a number of options, which can make a significant difference:
@@ -20,7 +20,17 @@ Io_uring comes with a number of options, which can make a significant difference
 * fixedbufs: reuse buffers for direct I/O. Think about not needing to free/malloc each time. Not sure why this is not default.
 *registerfiles: Register files beforehand, removing some overhead. 
 
-# How to use ZNS within Fio
+# ZNS
+## Unwritten contract
+ZNS is different from other storage devices. Therefore, there are different things to look out for.
+We list a few idiosyncrasies to remember when benchmarking:
+* The lba format (lbaf) of the ZNS namespace can have a big impact on performance. For example, we saw a throughput increase of up to 100% in certain workloads. Therefore, be sure to test with different formats, either by creating a namespace with a different format or formatting the currently used namespace.
+* ZNS SSDs can contain multiple types of zones. Sequential zones can be treated as ordinary devices and do not need special ZNS-specific treatment in fio. Sequential zones do, but fio might not prevent you from doing incorrect workloads which can result in freezing the device.
+* There is not a lot of sanity checking for ZNS devices. Always set `--direct=1` with ZNS and prefer to use `zonemode=zbd`. If this is not used, prepare to reboot the machine or wait very long (the request will hang and the process and kernel along with it).
+*  You need to reset all zones before issuing a fio test. Otherwise, fio can use too many active zones and threads will start to fail (silently).
+* Random write workloads are not recommended. Random writes are not possible on ZNS. They can be tested, but ZNS will still force the requests to go sequential to one zone. This makes random write tests very hard to reason about, and impractical. Instead try to emulate the behaviour by using multiple threads with each thread starting at a different offset.
+
+## How to use ZNS within Fio
 Fio allows for ZNS by setting `--zonemode=zbd`. Be careful, if you do not set this mode and use `--direct=0` the device will hang and you will have to wait very long for the device to become usable again or restart the machine.
 So you always have to specify `--zonemode=zbd --direct=0` if you want to be safe. Then the device will be treated _like_ ZNS. Other ZNS modes like "strided" do exist, but are probably not what you want.
 There are a few things to know about:
@@ -52,13 +62,13 @@ index 949af5ed..8e1bcba8 100644
         add_ddir_status_json(ts, rs, DDIR_TRIM, root);
 ```
 
-# Fio, ZNS and SPDK
+## Fio, ZNS and SPDK
 When the SPDK plugin is used, ZNS can be used as well. SPDK comes with more options for zone devices, but there are some things to think about:
 * You can not set a scheduler, so you can never write with QD > 1.
 * You can use appends. SPDK is the only io_engine at the moment, that does so. With appends, you _can_ set QD > 1.
 * You do not need to reset the zones of the device beforehand manually. There is an option `initial_zone_reset`. This operation resets all zones before the test starts and this will not be timed (and therefore not interfere).
 
-# How does Fio use ZNS
+## How does Fio use ZNS
 Fio has something known as "zonemode". One of these modi is `zbd`, which is confusing. It is namely an in-house wrapper in fio instead. Internally it uses blkzoned.h from the kernel. Many parts of ZNS seem to be sort of emulated. We could only spot a few true ZNS-like actions.
 Fio itself uses a sort of sub-engine that makes sure that it is valid ZNS. This allows using "ZBD" also from say libaio or io_uring. That is because fio does the actual zone management and makes sure a command is valid/invalid.
 
