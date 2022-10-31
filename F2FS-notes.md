@@ -208,6 +208,23 @@ With the standardization of NVMe ZNS SSD, F2FS was and still is one of the only 
 
 Since we have information on the erase unit of ZNS devices (a zone), F2FS assigns the number of segments in a section to be equal to the zone size. For instance, a device with a 2GiB zone size will have the default 2MiB segment size, and a section size that contains 1024 segments (so 2GiB). The F2FS zone is then equal to a single section, hence aligning it to the erase unit of the device. Different hotness classification from the multi-headed logging is assigned to different F2FS zones, hence also aligning to different erase blocks on the device with ZNS. Recall, GC happens at the unit of a segment, moving valid blocks from from a single segment per GC call. On ZNS, once a section contains no more valid and usable segments, it can be erased.
 
+### Direct I/O
+
+One may notice that when benchmarking F2FS on ZNS with fio and using direct I/O, performance is significantly higher with F2FS at low I/O depths than raw device performance can achieve at these depths. Below we show a fio benchmark where we measure the throughput in KIOPS for writing a file with F2FS with increasing outstanding I/Os (iodepth, see [fio notes](https://github.com/animeshtrivedi/storage-systems-wiki-reading-list/wiki/Fio) for more info), and similarly repeat this with writing the raw ZNS device. Everything is run with direct I/O.
+
+![Screenshot_2022-10-31_11-27-02](https://user-images.githubusercontent.com/44246280/198987222-d6716ded-d3e1-4618-9548-df01dd954dbf.jpeg)
+
+However as mentioned, F2FS can achieve higher throughput at lower depths than the raw device can. This is due to F2FS falling back to buffered I/O when being used on ZNS. This is done in order to sequentialize the write I/Os with the writes in the LFS. This is visible in the source code in the `f2fs_force_buffered_io` function (f2fs.h:4457 in 5.* kernels and moved to [file.c:811](https://github.com/torvalds/linux/blob/master/fs/f2fs/file.c#L811-#L837) in kernel 6.0):
+
+```c
+        /*
+         * for blkzoned device, fallback direct IO to buffered IO, so
+         * all IOs can be serialized by log-structured write.
+         */
+        if (f2fs_sb_has_blkzoned(sbi))
+                return true;
+```
+
 ### Formatting and Mounting F2FS with ZNS
 
 This requires the `mkfs.f2fs` tool from `f2fs-tools` to be installed (retrieve from [here](https://git.kernel.org/pub/scm/linux/kernel/git/jaegeuk/f2fs-tools.git) and follow build instructions). If we have a regular block device (e.g., a conventional SSD) and a ZNS, we can create a file system with the following commands: (replacing the device parameters with their respective names)
