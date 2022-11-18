@@ -18,4 +18,4 @@
 
 [[Benchmarking Resources]]
 
-[[weekly-meeting-notes]]
+[[meeting-notes]]
