@@ -41,7 +41,7 @@ There are a few things to know about:
 * Reads are always a bit special. It is recommend to write before you read, because devices can be smart and ignore the request (if it is empty). This can be partially circumvented by setting `read_beyond_wp=1`. This allows reading the empty parts of zones as well.
 * You can create GC like patterns. By default FIO only resets zones sporadically. In order, to be accurate to applications that use GC, this can be faked. You can set `zone_reset_threshold` to indicate the minimum treshold (lba to dataset size) before GC kicks in and `zone_reset_frequency` to control the frequency of resets (1/zone_reset_frequency).  
 * There is a new unit. Use it, it makes your life easier. You can use a size unit for zones `z`, apart from only `%` and `K`,`M`,`G`. 
-* Fio can set the scheduler for you. You do not need to write to `/sys/block/nvmeX/queue/scheduler`. You can use `--scheduler=none` or `--scheduler=mq-deadline` instead.
+* Fio can set the scheduler for you. You do not need to write to `/sys/block/nvmeX/queue/scheduler`. You can use `--scheduler=none` or `--ioscheduler=mq-deadline` instead.
 
 If fio is set to provide results in json output, with `--output-format=json` enabled, fio by default does not provide the number of zone resets completed, albeit counting them. Therefore, a simple addition to the fio code also adds the number of zone resets to the json data.
 
