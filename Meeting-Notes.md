@@ -363,3 +363,49 @@ set up of bpf and spdk
 
 realated work
 
+## Nov 18
+
+### Become I came
+
+Wiebe and Niels presentation before Christmas at 7th December 10:00-12:00
+
+Animesh TODO: reserve and announce for the slot during the meeting
+Wiebe deadline first draft to 29th of November, references and story going good
+Niels at 65%~ progress,
+Nicola BSc thesis comparing B+tree on FS vs direct to device
+Stuck on the writing, hard to give
+Animesh proposed idea of putting virtio-fs over the wire and implement the protocol on a server and do the mapping to a FS on that server.
+Peter-Jan is sceptical in terms of development time and argumentation.
+Will further work out and discuss with Jonas.
+Krein and Nick installed various NVMe and ZNS devices in the datacenter, works fine.
+Nick has resolved his performance problem when increasing the number of streams. The bottleneck was in the IO manager that was contended for by all streams. There are now multiple IO managers, removing the need for striping too.
+The flushing of inodes is still problematic for performance, but not for correctness.
+Animesh wants to know if the single file performance over 9 streams is the same as 9 files on 9 streams. For next week.
+Nick will build a benchmark for the worst case performance hit. For in two weeks.
+
+### Nick
+
+Different file for different steams.
+
+Problem: Have to flush all the inode when flushing a file.
+
+Implement a bitmap for the inodes and see if it worth it.
+
+### Zebin
+
+Goal
+
+1. perf tutorial
+2. split of work among the storage stack, hopefully
+3. storage diagram
+
+
+### Krijn
+
+Each flush from 7 sec to 5, slow. Because of memory merge?
+
+Profile it, see what happens. Where the time are spent? The serialization is inefficient. 
+
+The problems is compression? Where is the bottleneck, CPU or IO? 
+
+Flush is a memory barrier, no reorder. Is the flush prevent the device from doing io parallels. Is flush force the device to flush all its cache?
