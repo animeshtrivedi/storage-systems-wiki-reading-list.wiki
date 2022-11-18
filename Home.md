@@ -17,3 +17,5 @@
 [[Tracing-with-BPF]]
 
 [[Benchmarking Resources]]
+
+[[weekly-meeting-notes]]
