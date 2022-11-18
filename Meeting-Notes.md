@@ -88,7 +88,220 @@ Hints:
 
 Test SPDK performance on ZNS, use callback for trace.
 
-Use BPF: Check te wiki doc for more details.
+Use BPF: Check the wiki doc for more details.
+
+## Oct 14
+
+### Niels
+
+The paper ingest, 30MB/sec. What cause the performance issues. (Ask for the paper).
+
+sw/hw problem, use a in-memory DB. Is it a hardware or software problem. What's the bottleneck.
+
+rerun the benchmark, couple of GB is to expect.
+
+(TODO for Z: read the paper)
+
+### Wiebe
+
+Paper: (ask later)
+
+Page table? Most papers are software based.
+
+Hardware optimization: 
+
+Pay attention to general class of data structres, caching, prefechting
+
+Most use b+ trees. (https://tolia.org/files/pubs/fast2011.pdf)
+
+B tree for metadata lookup.
+
+Plan: Extend the list of papers.
+
+for the next week meeting 1pm present an overview
+
+### me
+
+SPDK and ioruing. io co-processer. IO compeletion on a single core.
+
+
+### Krijn
+
+Benchmark spdk and iouring.
+
+Compare ZNS and normal nvme device.
+
+(250k in depth 4)
+
+OPT1: One job, qdepth 1-8
+
+the ZNS device has a normal 4gb part, do benchmarking on that part?
+
+libZBC: want to show spdk deliver better perfromance
+
+Problem: Does it deliever better latency?
+
+better latency for single read, write, append?
+
+Latency of each operation qd = 1, jobsize - 1 4kb.
+
+Increase #jobs with qd = 1.
+
+Single job mutiple qd, MQ deadline, use append(no spdk)
+
+(SPDK can not do multiple writes buffering?)
+
+Expe1: 1 reader loc 0 and 1 reader loc 1/2
+exp2: 1 job, qd = 2, control where they are reading from. 
+
+(SPDK is a single process library)
+
+libzbc/libzbd -> 
+
+fio use iouring for zns interaction -> write to wiki
+
+
+### Nick
+
+if a single open for each classification. W multilple files -> 
+
+two zone w performace
+
+how many concurrents.
+
+how to assign how many zones open at the same time.
+
+design the mechanism rather than the policy.
+
+TODO: reconsile the performance single and two zone writes.
+
+## Oct 21
+
+### weibe
+
+Fast fs metadata lookup(check the literature study)
+
+More general questions:
+
+* What kind of PM fs exists?
+
+What to improve(total 3, ask later): 
+
+TLB page table
+
+Metadata, 
+
+paper to read:
+
+CTFS, FAST 2022
+
+### niels
+
+paper: Storing ?? data 
+
+timescale DB and kafka
+
+## Oct 28
+
+### Nick
+
+Checkpoints failed sometimes, check why.
+
+When checking point, IO ops before much be finished. 
+
+### Krijn
+
+SPDK and iouring
+
+seq zone and ramdon zones. 4k lba, db not scale. (try to reduce padding?)
+
+assume append with improve performance. redo exercise on new devices. 
+
+try to write intro; why spdk, why zfs, why ?
+
+backgru . zns, zfs, what diff, one page. incl fig etc
+
+#### Weibe
+
+spdk: 
+
+CTFS: 
+
+Following: read more papers. Ten next week. usenix, sigmod etc
+
+write a list of conferences
+
+key papers in detail. 
+
+### nick
+
+btr DB: special tree structure ot index time-series data
+
+4 nodes, 500mb, hard disk, 
+
+## Nov 7 
+
+### Weibi
+
+Read more papers
+
+Write the discussed section
+
+MMU for translation. SCMFS
+
+Logging structure, 
+
+High level design of mdata lookup
+
+ddl: Begging of DEC? Last week in 26, NOV?
+
+
+###
+
+Structure: this Friday
+
+in mem, on disk and some benchmarking, stream processing
+
+key problems, how they addressed.
+
+wed 4.30
+
+### Zebin
+
+
+fio instruction counter
+
+### Nick
+
+6 types. (hot cold warm/ data )
+
+Multiple for each part, more than one streams(zones) for each zone
+
+round robin first(scheduling)
+
+### 
+
+fs virtulazation with DPU(PCIE)
+
+FUSE on DPU
+
+now: NFS on DPU
+
+1. NFS maps easliy on fuse
+2. cloud, use NFS a lot
+
+host to guest VM
+
+### krijn
+
+ZNS device, KV store in zns 
+
+triple db, use space with spdk
+
+Larger block, higher through output.
+
+disable compaction?
+
 
 ## Nov 11
 
