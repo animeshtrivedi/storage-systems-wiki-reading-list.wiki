@@ -45,7 +45,7 @@ Q: Overall goal to answer: When does the passing of better hints at file creatio
 
 Q: What other application can be used to test the files ystem's performance?
 
-## Storage Meeting Notes Oct 7
+## Oct 7
 
 ### Niels
 
