@@ -382,3 +382,109 @@ Attaching 1 probe...
 ```
 
 This shows the call stack for the `nvme_setup_cmd` call. It requires a command to the device to be issued while BPF is running (e.g., simply issuing a zone append operation with `echo "test" | sudo nvme zns zone-append /dev/nvme0n2 -z 4096`.
+
+# Tracing in user-space
+BPFtrace is not limited to the kernel. It has excellent support for applications as well. You can even break right into you current running Firefox (tested in PopOs). Just try `sudo bpftrace -e uprobe:/usr/lib/firefox/libnspr4.so:PR_Write { printf("Firefox can be traced"); }`.
+Tracing in user-space is a bit more limited than in kernel-space. Important to know is that there exist 2 types of tracing: dynamic (uprobe, uretprobe) and static (usdt).
+
+## Excellent sources explaining how user-space tracing works
+* https://leezhenghui.github.io/linux/2019/03/05/exploring-usdt-on-linux.html  
+* https://www.brendangregg.com/blog/2015-06-28/linux-ftrace-uprobe.html
+
+## Dynamic tracing
+Dynamic tracing seems to work on most executables that do not have their symbols stripped.
+It does add some overhead and you have no ensurance at all that it is portable or stable (sometimes functions are inlined).
+Further on, ALWAYS use absolute paths.
+To see what is available for tracing do, do:
+```shell
+bpftrace -l *:_PATH_TO_EXE_:*
+```
+It will display all points you can trace in the exe. However, you can often also trace its shared libraries. For example with db_bench.
+Db_bench is linked against `librocksdb`, which then allows something like:
+```shell
+ldd _PATH_TO_DB_BENCH # < remember the path to librocksdb used
+bpftrace -l *:_PATH_TO_LIBROCKSDB_:*
+```
+You can trace on entry of functions with `uprobe` and exit of functions with `uretprobe`.
+
+### Warning!
+Parsing args in BPFftrace is not fun. Many arguments can not be correctly parsed.
+If an arg is a struct, copy the struct into the BPFTrace script as a stub. Floats can not be parsed at all, but can be converted to unsigned longs. See for example https://github.com/nicktehrany/bpf-stosys-scripts/blob/master/fio/fio_reset_latency_spdk_nvme.bt for a proper hack.
+
+## Static tracing
+Static tracing is when an application explicitly states its tracepoints, this is based on DTRACE and is generally referred to with USDT. Static tracepoints ensure that regardless of e.g. inlining it can be traced. It will also work with stripped simple (e.g. `g++ -s`) It is also provides more stable tracepoints (provided by the developers themselves). Lastly, it adds close to 0 overhead when not used. This is possible by _patching_ the binary when tracing starts (nops get translated to trace logic). 
+Many applications allow for enabling USDT with `./configure --with_usdt` (e.g. SPDK) or something similar.
+You can then easily spot the available calls with one of the following:
+```shell
+readelf -n PATH_TO_EXE # look for the `.note.stapsdt` section
+tplist-bpfcc -l _PATH_TO_EXE
+tplist -l PATH_TO_EXE
+grep -r DTRACE_PROBE  ./*
+```
+
+To activate one of the calls it is as simple as:
+```shell
+bpftrace -e `usdt:_PATH_TO_EXE:_CALL_NAME_ { printf("Static tracing"); }
+```
+Static tracing can not be done with explicit entry and exit points. Both need to be added by the developer.
+However, you can get the stack, use `ustack` to do this, not `kstack`. The symbols will probably be unreadable, so maybe you need to allow for debug symbols.
+
+To add USDT probes to your own code you need to import `sys/sdt.h` and use one of the `DTRACE_PROBE` calls.
+Here is an example program:
+```c++
+# test.cc
+#include <iostream>
+#include <unordered_map>
+#include <random>
+#include <sys/sdt.h>
+​
+std::unordered_map<int, std::string> glob;
+std::mt19937_64 rand_mt;
+​
+void calculate() {
+        size_t i = 0;
+	while (i++ < 1000) {
+		size_t index = rand_mt() % 20'000'000;
+        	if (index < 10'000'000) {
+			DTRACE_PROBE(test, first_probe);
+			std::cout << glob[index] << "\n";
+			DTRACE_PROBE(test, first_probe_done);
+       		}
+	}
+}
+​
+void loop() {
+	size_t i = 0;
+	while (i++ < 1'000'000) {
+		calculate();
+	}
+}
+​
+int main(int argc, char **argv) {
+	for (size_t i = 0; i < 10'000'000; i++) {
+		glob.insert({i, std::to_string(i)});
+	}
+	loop();
+	return 0;
+}
+``` 
+And this is an example BPFtrace script for the code:
+```bpftrace
+// example.bt
+uprobe:./test:calculate {
+    // register to thread id. So will work if the same thread completes the task. 
+    @start[tid] = nsecs; 
+} 
+uretprobe:./test:calculate { 
+    $cmdtime = nsecs - @start[tid];
+     @avg_calc["calc avg"] = avg($cmdtime);
+}
+usdt:./test:first_probe {
+    @startprint[tid] = nsecs;
+}
+usdt:./test:first_probe_done {
+    $cmdtime = nsecs - @startprint[tid];
+    @avg_calc_print["calc print avg"] = avg($cmdtime);
+}
+```
+Try to compile with `g++ test.cc -o test` and `g++ test.cc -s -o test` and see what happens when you call `./test` in one screen and `sudo bpftace example.bt` in the other. 
