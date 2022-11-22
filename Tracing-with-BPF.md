@@ -383,15 +383,15 @@ Attaching 1 probe...
 
 This shows the call stack for the `nvme_setup_cmd` call. It requires a command to the device to be issued while BPF is running (e.g., simply issuing a zone append operation with `echo "test" | sudo nvme zns zone-append /dev/nvme0n2 -z 4096`.
 
-# Tracing in user-space
+## Tracing in user-space
 BPFtrace is not limited to the kernel. It has excellent support for applications as well. You can even break right into you current running Firefox (tested in PopOs). Just try `sudo bpftrace -e uprobe:/usr/lib/firefox/libnspr4.so:PR_Write { printf("Firefox can be traced"); }`.
 Tracing in user-space is a bit more limited than in kernel-space. Important to know is that there exist 2 types of tracing: dynamic (uprobe, uretprobe) and static (usdt).
 
-## Excellent sources explaining how user-space tracing works
+### Excellent sources explaining how user-space tracing works
 * https://leezhenghui.github.io/linux/2019/03/05/exploring-usdt-on-linux.html  
 * https://www.brendangregg.com/blog/2015-06-28/linux-ftrace-uprobe.html
 
-## Dynamic tracing
+### Dynamic tracing
 Dynamic tracing seems to work on most executables that do not have their symbols stripped.
 It does add some overhead and you have no ensurance at all that it is portable or stable (sometimes functions are inlined).
 Further on, ALWAYS use absolute paths.
@@ -407,11 +407,11 @@ bpftrace -l *:_PATH_TO_LIBROCKSDB_:*
 ```
 You can trace on entry of functions with `uprobe` and exit of functions with `uretprobe`.
 
-### Warning!
+#### Warning!
 Parsing args in BPFftrace is not fun. Many arguments can not be correctly parsed.
 If an arg is a struct, copy the struct into the BPFTrace script as a stub. Floats can not be parsed at all, but can be converted to unsigned longs. See for example https://github.com/nicktehrany/bpf-stosys-scripts/blob/master/fio/fio_reset_latency_spdk_nvme.bt for a proper hack.
 
-## Static tracing
+### Static tracing
 Static tracing is when an application explicitly states its tracepoints, this is based on DTRACE and is generally referred to with USDT. Static tracepoints ensure that regardless of e.g. inlining it can be traced. It will also work with stripped simple (e.g. `g++ -s`) It is also provides more stable tracepoints (provided by the developers themselves). Lastly, it adds close to 0 overhead when not used. This is possible by _patching_ the binary when tracing starts (nops get translated to trace logic). 
 Many applications allow for enabling USDT with `./configure --with_usdt` (e.g. SPDK) or something similar.
 You can then easily spot the available calls with one of the following:
