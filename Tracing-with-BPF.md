@@ -488,3 +488,70 @@ usdt:./test:first_probe_done {
 }
 ```
 Try to compile with `g++ test.cc -o test` and `g++ test.cc -s -o test` and see what happens when you call `./test` in one screen and `sudo bpftace example.bt` in the other. 
+
+## Profiling BPF Scripts
+
+If we are using large BPF tracing scripts during performance sensitive performance profiling, we must remember that BPF itself will introduce some overheads. The larger the script is, the more overheads it introduces. For instance, keeping a single counter for a kfunc invokation is a small overhead, compared to logging its function arguments. Especially, if this funcion is called thousands of times. To our benefit, we can profile BPF scripts with tools such as [bpftool](https://github.com/libbpf/bpftool), however it requires to be built with the Kernel.
+
+An alternative approach is to use the kernel statistics collection for BPF. We can enable this by running
+
+```bash
+echo 1 > /proc/sys/kernel/bpf_stats_enabled
+```
+
+With this we can get statistics during the execution of a BPF script using its open fd. First, when running the BPF script we need to get its pid. For this we can run the following:
+
+```bash
+user@stosys:~/src$ ps aux | grep bpftrace
+root       24609  4.5  0.4 288856 98124 pts/9    S+   18:43   0:00 bpftrace ./inode_writeback_count.bt
+user       24686  0.0  0.0   6608  2456 pts/4    S+   18:44   0:00 grep bpftrace
+```
+
+where we can see root running a bpftrace script with pid `24609`. Next, we can locate the collected stats for this pid by running:
+
+```bash
+root@stosys:/home/user/src# ll /proc/24609/fdinfo
+total 0
+dr-xr-xr-x 2 root root 0 Nov 21 18:44 ./
+dr-xr-xr-x 9 root root 0 Nov 21 18:44 ../
+-r--r--r-- 1 root root 0 Nov 21 18:44 0
+-r--r--r-- 1 root root 0 Nov 21 18:44 1
+-r--r--r-- 1 root root 0 Nov 21 18:44 10
+-r--r--r-- 1 root root 0 Nov 21 18:44 11
+-r--r--r-- 1 root root 0 Nov 21 18:44 12
+-r--r--r-- 1 root root 0 Nov 21 18:44 13
+-r--r--r-- 1 root root 0 Nov 21 18:44 14
+-r--r--r-- 1 root root 0 Nov 21 18:44 15
+-r--r--r-- 1 root root 0 Nov 21 18:44 16
+-r--r--r-- 1 root root 0 Nov 21 18:44 17
+-r--r--r-- 1 root root 0 Nov 21 18:44 2
+-r--r--r-- 1 root root 0 Nov 21 18:44 3
+-r--r--r-- 1 root root 0 Nov 21 18:44 4
+-r--r--r-- 1 root root 0 Nov 21 18:44 5
+-r--r--r-- 1 root root 0 Nov 21 18:44 6
+-r--r--r-- 1 root root 0 Nov 21 18:44 7
+-r--r--r-- 1 root root 0 Nov 21 18:44 8
+-r--r--r-- 1 root root 0 Nov 21 18:44 9
+```
+
+This provides the list of open fds under that particular process. The collected statistics for BPF are under the last open fd, `17` in this case. We can then `cat` the outputs of this with
+
+```bash
+oot@stosys:/home/user/src# cat /proc/24609/fdinfo/17
+pos:    0
+flags:  02000002
+mnt_id: 15
+ino:    1053
+prog_type:      2
+prog_jited:     1
+prog_tag:       03b3f5f931493a53
+memlock:        4096
+prog_id:        126
+run_time_ns:    2379004
+run_cnt:        16049
+recursion_misses:       0
+verified_insns: 21
+```
+
+The fields of interest are the `run_time_ns` (the runtime in nanoseconds) and the `run_cnt` (number of times it was triggered). This script run in this scenario does a simple counter of a VFS function call. The tracing output of the run BPF script is identical to the `run_cnt` value. If we want the overhead of a single kfunc trigger, we can divide the `run_time_ns / run_cnt`, which is equivalent to `~150ns` for a single invokation.
+
