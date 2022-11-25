@@ -1,5 +1,22 @@
 # Meeting Notes
 
+## NOv 25th, 2022 
+
+### Wiebe 
+* covered many paper, missing section on atomicity and failure (some papers missing here) 
+* todo: write the conclusion, mostly done 
+* next week tue/wed - first complete draft. 
+* presentation in 2 weeks time: rough sketch of the presentation 
+
+### Niels 
+* completed the paper reading that need to be included (stream processing need more work) 
+* next mon/tue - first complete draft 
+* next fri - presentation draft 
+
+Following week wednesday 7th is the final presentation. 
+
+### Nick 
+
 ## 23 Sep, 2022
 
 ### Wiebe
