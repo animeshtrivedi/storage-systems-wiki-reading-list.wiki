@@ -21,9 +21,13 @@ Following week wednesday 7th is the final presentation.
 * Going back to RocksDB- how do files from rocksdb now map to this new nice interface 
 => (goal): microbenchmark of fio is ok, rocksdb needs to be targeted back so that we move out from the file system - level only configuration. 
 
-
 #### Krijn 
+* benchmarked the new and old devices, [google drive link sent] 
 
+#### Zebin
+* did instruction splitting 
+* 2x optane working, 1+ million iops 
+* 
 
 ## 23 Sep, 2022
 
