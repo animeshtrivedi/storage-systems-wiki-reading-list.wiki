@@ -16,6 +16,10 @@
 Following week wednesday 7th is the final presentation. 
 
 ### Nick 
+* single file parallelism does not work. MDTS is ~1MB, mq-deadline merges consequtive block on a single stream with be MDTS request, but with 2 stream it drop by 1/4th. The 1/4th MDTS remains for any further streams parallelism. 
+* pinning a file to a stream work, fcntl, fadvise 
+* Going back to RocksDB- how do files from rocksdb now map to this new nice interface 
+
 
 ## 23 Sep, 2022
 
