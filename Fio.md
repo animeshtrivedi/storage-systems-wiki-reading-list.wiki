@@ -147,3 +147,11 @@ The following three latency metrics (can) be reported:
 * clat: completion latency. The latency of completion I/O. Can be close to 0 based on the engine and for most engines is the latency of 1 operation, but with io_uring and sqthread_poll this latency represents the time of the entire run?
 * lat: the total latency of 1 I/O request. In most cases this should be equal to slat+clat.
 In general, before copying the latency results blindly, investigate the ioengine and options used. 
+
+
+# NVMe
+## Volatile write cache
+off
+sudo nvme set-feature -f 6 0 /dev/...
+on
+sudo nvme set-feature -f 6 1 /dev/...
