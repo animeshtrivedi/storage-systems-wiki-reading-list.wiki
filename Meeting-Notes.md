@@ -1,6 +1,47 @@
 # Meeting Notes
 
-## NOv 25th, 2022 
+## Dec 9th, 2022
+
+### Wiebe
+
+### Niels
+
+### Zebin
+
+### Nick
+ Discussion points/progress: 
+ * There is one lock for inodes, and one locks for streams (only 1 file at a stream at a time).
+ * Discussed and implemented multiple schedulers: round-robin vs stream (affinity)? Could have also done stride round-robin (4k on one stream, then the next).
+ * The current results if the scheduler is: 3 files, 3 streams leads to 3x perf and can be benched.
+ 
+ Tasks:
+   * Make a discussion on the API of F2FS and the configuration used.
+      Don't make policies in the kernel, pass everything to user-space instead. 
+   * How to translate in application? use RocksDB
+   * How will fcntl look like? bitmap, flag. <- How do you pass all this information from kernel? RQ
+   * Include your survey, but don't go to 200 pages.
+   * Systor for the thesis next year, CSur for the survey.
+
+### Peter-Jan
+ Discussion points/progress:
+ * 1.5 week on NVidea bugs, because a part of an NVidea is driver NOT thread-safe. 
+ * virtio also has queue polling.
+ * Uses 1 thread for nfs requests and 1 thread for polls on socket
+ * Now only 1 thread works on virtio buffer. one thread that does nfs polling. xlio, no memcpy. Went 100 down in micros to 80 micros.
+ 120 -> 80 micros. Seq QD=16 with write 180 mb/s read is 20 mb/s.
+
+### Krijn
+ Progress:
+ * NVMe/ZNS benchmark report is closed to finished
+ 
+ Tasks:
+ * SIGMETRICS for ZNS
+ * CSur for KV-store paper
+ * Arxiv for TropoDB
+ * Help Nick with Systor paper (next year)
+ * TA next year in february/march
+
+## Nov 25th, 2022 
 
 ### Wiebe 
 * covered many paper, missing section on atomicity and failure (some papers missing here) 
