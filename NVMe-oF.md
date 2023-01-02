@@ -2,8 +2,8 @@
 ## Setup NVMe-oF target (Kernel)
 Enable necessary modules:
 ```bash
-sudo modprobe nvme
-sudo modprobe nvme_tcp # If TCP
+sudo modprobe nvmet
+sudo modprobe nvme-tcp # If TCP
 sudo modprobe nvmet-rdma # If RDMA
 # For Mellanox
 modprobe mlx5_core
