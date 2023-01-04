@@ -4,7 +4,9 @@ Enable necessary modules:
 ```bash
 sudo modprobe nvmet
 sudo modprobe nvme-tcp # If TCP
+sudo modprobe nvmet-tcp # If TCP
 sudo modprobe nvmet-rdma # If RDMA
+sudo modprobe nvme-fabrics
 # For Mellanox
 modprobe mlx5_core
 modprobe mlx5_ib
@@ -45,7 +47,7 @@ cd /sys/kernel/config/nvmet/ports/1
 echo $IP | sudo tee -a addr_traddr > /dev/null
 echo rdma | sudo tee -a addr_trtype > /dev/null
 echo 4420 | sudo tee -a addr_trsvcid > /dev/null # 4420 is a consensus?
-echo ipv4 | sudo tee -a addr_addrfam > /dev/null # Change to ipv6 if necessary
+echo ipv4 | sudo tee -a addr_adrfam > /dev/null # Change to ipv6 if necessary
 sudo ln -s /sys/kernel/config/nvmet/subsystems/$target_nqn/ /sys/kernel/config/nvmet/ports/1/subsystems/$target_nqn
 ```
 
@@ -90,8 +92,11 @@ Setup listener
 Setup modules (Can be on a different machine):
 ```bash
 sudo modprobe nvme
-sudo modprobe nvme_tcp
+sudo modprobe nvmet
+sudo modprobe nvme-tcp
+sudo modprobe nvmet-tcp
 sudo modprobe nvme-rdma
+sudo modprobe nvme-fabrics
 ```
 Find device:
 ```bash
