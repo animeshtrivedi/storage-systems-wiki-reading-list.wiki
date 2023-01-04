@@ -30,7 +30,7 @@ cd /sys/kernel/config/nvmet/ports/1
 echo $IP | sudo tee -a addr_traddr > /dev/null
 echo tcp | sudo tee -a addr_trtype > /dev/null
 echo 4420 | sudo tee -a addr_trsvcid > /dev/null # 4420 is a consensus?
-echo ipv4 | sudo tee -a addr_addrfam > /dev/null # Change to ipv6 if necessary
+echo ipv4 | sudo tee -a addr_adrfam > /dev/null # Change to ipv6 if necessary
 sudo ln -s /sys/kernel/config/nvmet/subsystems/$target_nqn/ /sys/kernel/config/nvmet/ports/1/subsystems/$target_nqn
 ```
 Check NICs capable of RDMA:
@@ -68,11 +68,11 @@ Then create the target:
 ```bash
 ./build/bin/nvmf_tgt &
 ./scripts/rpc.py bdev_nvme_attach_controller \
-   -b "Nvmex" \#Pick a proper NVMe name, like the original device name
+   -b "Nvmex" `#Pick a proper NVMe name, like the original device name` \
    -t "pcie"  \
    -a $traddr   # traddr of the device
 ./scripts/rpc.py nvmf_create_transport \
-    -t rdma \# Or TCP
+    -t rdma `# Or TCP` \
     -u 8192   # See --help, sets capsule data size
 ./scripts/rpc.py nvmf_create_subsystem nqn.2016-06.io.spdk:cnode1 -a -s SPDK1
 # Do the following foreach namespace of the device (Change the x and y)
@@ -81,9 +81,9 @@ Then create the target:
 Setup listener
 ```
 ./scripts/rpc.py nvmf_subsystem_add_listener nqn.2016-06.io.spdk:cnode1 \
-  -t tcp \# Or rdma
-  -a $IP \# Get an IP from the node to use
-  -s 4420  # port
+  -t tcp `# Or rdma` \
+  -a $IP `# Get an IP from the node to use` \
+  -s 4420 # port
 ```
 
 ## Setup NVMe-oF initiator/host (Kernel)
@@ -96,16 +96,16 @@ sudo modprobe nvme-rdma
 Find device:
 ```bash
 sudo nvme discover \
-  -t tcp \# Change to rdma if rdma
-  -a $IP \# Use IP of target, check if it can be accessed with ping
+  -t tcp `# Change to rdma if rdma` \
+  -a $IP `# Use IP of target, check if it can be accessed with ping` \
   -s 4420 # Use port of target
 ```
 Connect device:
 ```bash
 sudo nvme connect \
-  -t tcp \# Change to rdma if rdma
-  -a $IP \# Use IP of target, check if it can be accessed with ping
-  -s 4420 \# Use port of target
+  -t tcp `# Change to rdma if rdma` \
+  -a $IP `# Use IP of target, check if it can be accessed with ping` \
+  -s 4420 `# Use port of target` \
   -n $target_nqn # Use NQN of target device (Can also be seen with discover)
 ```
 Verify:
