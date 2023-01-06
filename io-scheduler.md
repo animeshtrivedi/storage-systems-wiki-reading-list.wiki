@@ -7,7 +7,7 @@ Optimizations for Linux storage stack:
 
 User space I/O:
 
-* 
+* SPDK: A Development Kit to Build High Performance Storage Applications, CloudCom 2017
 
 I/O interface:
 
@@ -19,10 +19,22 @@ Others:
 
 * IOCost: block IO control for containers in datacenters, ASPLOS 2022 
 
-Some resources about linux storage stack:
+## Resources
 
-[What is io_uring?](https://unixism.net/loti/what_is_io_uring.html)
-[io_uring submission](https://unixism.net/loti/ref-liburing/submission.html#c.io_uring_submit)
+### Linux Storage Stack
+
+* [A Block Layer Introduction Part I: The bio Layer](https://lwn.net/Articles/736534/)
+* [Block layer introduction part 2: the request layer](https://lwn.net/Articles/738449/)
+* [The Multiqueue Block Layer](https://lwn.net/Articles/552904/)
+* [A Description of Linux Storage Stack](https://wxdublin.gitbooks.io/deep-into-linux-and-beyond/content/io.html)
+* [Lecture(IBM): An Introduction to the Linux Kernel Block I/O Stack](https://chemnitzer.linux-tage.de/2021/en/programm/beitrag/165)
+
+### io_uring
+
+* [What is io_uring?](https://unixism.net/loti/what_is_io_uring.html)
+* [io_uring submission](https://unixism.net/loti/ref-liburing/submission.html#c.io_uring_submit)
+* [io_uring submission](https://unixism.net/loti/tutorial/sq_poll.html#sq-poll)
+
 
 
 
