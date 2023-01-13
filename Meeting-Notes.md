@@ -1,5 +1,35 @@
 # Meeting Notes
 
+## Jan 13th, 2023
+
+### Wiebe
+Progress: received feedback & grade survey on Monday. Sent Animesh the final (slightly) revised version on Thursday (only minor cleanup/clarification tweaks).
+
+### Nick
+Progress: 70/80 pages of content added. 5 contributions. 
+Target: ICT open abstract summary 19 Jan (2 page). Should contain: Introduction F2FS before, F2FS after. One visualisation of tool, graphs of results. Github links add them. Send message to Animesh for Alex. Systor master thesis submission. Share the draft.
+Add Nicks tool for RocksDB/FS.
+
+### Zebin
+SPDK > io_uring performs better, but is limited at 1 million IOPS still with 8 devices.
+Tasks:
+* Get more organised, take notes on wiki. Try to keep track.
+* If by mid February there is no draft or key experiment, then move on to next project.
+By next week: perf and ftrace to measure latency/overhead of each subpart of storage stack. Will try a better classification, flamegraph is better. Some metrics: Interrupts, how many? How many syscalls? How many locks? Don't wait, work ahead. Related work as quickly as possible. 
+Look at FAST proceedings when they come out. 
+Do not forget to ask for help in 2/3 weeks.
+
+### Krijn
+Selective slice of TropoDB 5 pages ready in February. 
+Help Nick with RocksDB and experiments. Helping with teaching in February. 
+Look at canvas/next week preparation for the course.
+Priorities in February:
+1. course
+2. TropoDB (add more related work).
+3. Systor (help)
+
+March is CSUR.
+
 ## Dec 9th, 2022
 
 ### Wiebe
