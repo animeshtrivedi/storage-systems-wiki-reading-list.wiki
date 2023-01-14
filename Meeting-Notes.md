@@ -21,7 +21,7 @@ Do not forget to ask for help in 2/3 weeks.
 
 TODO before next Friday;
 
-* Find out why the maximum throughput can't reach 4500IOPS
+* Find out why the maximum throughput can't reach 4500k IOPS
 * The current throughput of SPDK is only 1M IOPS(Which can be 10M IOPS), find out why
 * Revise introduction, finish background, related work and part of motivation.
 * Latency and work breakdown, where dose the Linux storage stack spend time and works in
