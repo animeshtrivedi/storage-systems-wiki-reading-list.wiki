@@ -19,3 +19,5 @@
 [[Benchmarking Resources]]
 
 [[meeting-notes]]
+
+[[paper-planning-checklist]]
