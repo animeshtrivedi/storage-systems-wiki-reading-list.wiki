@@ -4,11 +4,11 @@
 
 ### Wiebe (master thesis)
 
-### Progress
+#### Progress
 - Setup VM with custom kernel. Working environment on DRAM (UFS uses DRAM). 
 - Research proposal setup.
 
-### Comments from Animesh
+#### Comments from Animesh
 - Keep independence from HTC. 
 - More high level with CTFS
 - Check if CTFS can be done with newer kernel. 
@@ -20,14 +20,14 @@
 - Goal: Literature study and investigation, make framework for applications. 
 - Do not use SplitFS. Be ready very soon with toolchain. Run quickly on Optane. If does not match, then it is finding that emulation is incorrect.
 
-## Niels (master thesis)
-Progres::
+### Niels (master thesis)
+#### Progress
 - proposal: introduction, context
 - look into benchmarks, hard (30 MiB/s)
 	- look into CPU util, etc.
 	- local TCP socket (loopback device)
 
-TODO/comments:
+#### TODO/comments
 - run fio for baseline
 - (Krijn) Add Niels to cluster
 - Try FEMU (read FAST), and try to use. Ask Nick.
@@ -36,8 +36,8 @@ TODO/comments:
 - Run FIO after FEMU. 
 - What are choices? What are benchmarks? What are implementations? Have a soft deadline every 2 weeks. every month a decision/progress.
 
-## Peter-Jan (Master thesis)
-Progress and comments intermixed:
+### Peter-Jan (Master thesis)
+#### Progress and comments intermixed
 - Has mailed Linux kernel maintainers for VFIO driver patch. Very nice!
 - Goal: cat on a single core than it works.
 - Hot-plugging support needed. Needs patch for multiple cores. Made kernel-development environment.
@@ -50,7 +50,7 @@ Progress and comments intermixed:
 - Merge introduction with ___. Should freeze, need a story in 3 weeks.
 - Can not wait for FAST to publish. Mail second-author person of DPU paper ASAP (vu mail, CC Animesh).
 
-## Nicola (Bachelor thesis)
+### Nicola (Bachelor thesis)
 - Project proposal, still struggling with it. Problems with the why, and which part should be the focus on the proposal.
 - Research direction needs to be finalised. Implementation is done. Fix after meeting, Animesh and Krijn will help. Key papers to bootstrap.
 - Final revision and then done: 
