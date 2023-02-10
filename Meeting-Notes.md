@@ -1,5 +1,62 @@
 # Meeting Notes
 
+## Feb 10th, 2023
+
+### Wiebe (master thesis)
+
+### Progress
+- Setup VM with custom kernel. Working environment on DRAM (UFS uses DRAM). 
+- Research proposal setup.
+
+### Comments from Animesh
+- Keep independence from HTC. 
+- More high level with CTFS
+- Check if CTFS can be done with newer kernel. 
+- We do not know if UTFS is better than CTFS, investigate.
+- Next week to Optane and code.
+- What is the state of benchmarks? TLB misses and cache stuff, PMX.
+- Narrow down in next week/10 days.
+- Investigate micro-architectural things (page allocation how? Prefetching? caching? hugepages? TLB misses? CPU stalled?)
+- Goal: Literature study and investigation, make framework for applications. 
+- Do not use SplitFS. Be ready very soon with toolchain. Run quickly on Optane. If does not match, then it is finding that emulation is incorrect.
+
+## Niels (master thesis)
+Progres::
+- proposal: introduction, context
+- look into benchmarks, hard (30 MiB/s)
+	- look into CPU util, etc.
+	- local TCP socket (loopback device)
+
+TODO/comments:
+- run fio for baseline
+- (Krijn) Add Niels to cluster
+- Try FEMU (read FAST), and try to use. Ask Nick.
+- Finish proposal
+- Add analysis for decision to start from scratch. 
+- Run FIO after FEMU. 
+- What are choices? What are benchmarks? What are implementations? Have a soft deadline every 2 weeks. every month a decision/progress.
+
+## Peter-Jan (Master thesis)
+Progress and comments intermixed:
+- Has mailed Linux kernel maintainers for VFIO driver patch. Very nice!
+- Goal: cat on a single core than it works.
+- Hot-plugging support needed. Needs patch for multiple cores. Made kernel-development environment.
+- Needs Ubuntu in QEMU, Niels and Wiebe can help.
+- ___ will give update at end of week. 
+- Crazy emulator stuff with two NUMA nodes for dissagregated memory. MQSim-emulator. Do not want dependency that breaks thesis.
+- CXL thesis.
+- Discussion later today.
+- If further in file system DPU, look into ARM cluster stuff.
+- Merge introduction with ___. Should freeze, need a story in 3 weeks.
+- Can not wait for FAST to publish. Mail second-author person of DPU paper ASAP (vu mail, CC Animesh).
+
+## Nicola (Bachelor thesis)
+- Project proposal, still struggling with it. Problems with the why, and which part should be the focus on the proposal.
+- Research direction needs to be finalised. Implementation is done. Fix after meeting, Animesh and Krijn will help. Key papers to bootstrap.
+- Final revision and then done: 
+- Needs a VM on the cluster, but can also use desktop at home.
+- Needs to work on the environment.
+
 ## Jan 13th, 2023
 
 ### Wiebe
