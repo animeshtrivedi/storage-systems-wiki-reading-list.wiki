@@ -1,5 +1,32 @@
 # Meeting Notes
 
+## Feb 24th, 2023
+
+### Zebin
+sanity check CHEOPS paper.
+
+### Nicola
+Bsc thesis proposal is close to done. Will start (and has already started) on monday on the implementation. Finish the proposal by then.
+For the proposal, do think about: 2 questions on design as well. Is a design trivial? How do we quantify the design? Add a question on RUST. 
+In general Add to node, node4. Look into xnvmne.
+Bachelor sync thing will happen mid-March.
+
+### Niels
+Wednesday discussed his proposal. In 2 weeks he will be presenting in group meeting.
+Yesterday started porting from common lisp (tell me how to do Lisp at some point). Will look into Append with passthrough. What are the options for append? Try to get it working on io_uring.
+Name discussion: Sinkhole. Com up with namer: OctopusDB, SquidDB. 
+Sanitiy check needs to be done with SIGMOD. FEMU, switched to 2/3 zones (multiple streams is nice to have).
+Wrap up proposal by next week, and finish the broad research questions.
+
+### Wiebe
+Spend 50/50 on proposal/practical, spend time on fixing splitfs, and ctfs. Both "work" now. Is Updating splitfs to new kernel, but it still crashes under load. He dan reproduce numbers (great progress). For next week, try to fix (not a prio), else move on. "Noah?Nomad?", on kernel FS does work. Process feedback from proposal before next meeting. Will get access to people with an account with root access. Big questions remain on how to do correct traces (at page basis). Capture the raw access, need to check microarchitectual with sanity checks.
+
+### Peter-Jan
+Submitted draft to an "RDMA alliance". Multiqueue patch is still present (might be a bug in the firmware). However, it is not be fixed with deadline as it is next Thursday. Mentioned that reads are slow because 2 operations for every read (FUSE). This needs to be turned off.  Fixed bs to 128K (from 4k), (DPU limit). Reads are buffered, writes are immediate. Test with block sizes soon. All experiments are finished. Finish graphs today. Nulldev bottlencek is queue/thread bound.  Write paper backwards before Thursday, eval first, intro second. Why is write more expensive than read, check CPU util. Zebin will help Peter-Jan with breakdown. NFS lat is not consistent? Animesh said that for now just plot stddev. DPU is the bottleneck. In general, show the range where you are winning. Perf ramp by time (today). Test are 7 hours, so do try to parallelize. 
+
+### Nick
+benchmarking the file system week to finish thesis (it is about to happen). No longer runs FEMU, back to real ZNS because performnance was bad. Went with 512 format. Nice results on fragmentation. Try to wrap up with experiments by next week.  
+
 ## Feb 10th, 2023
 
 ### Wiebe (master thesis)
