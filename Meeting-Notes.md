@@ -1,5 +1,33 @@
 # Meeting Notes
 
+## Mar 3th, 2023
+
+### Nick
+Still running RocksDB benchmarks (hoping to finish today). Going to continue over the weekend. Node1 and Node6.
+Add one ZNS SSD to node3.  Over the weekend will keep running. Trace metadata for msF2FS is most important (BPF). Do you already have the numbers? Small 10GiB (frequency of updates with 7 streams and 1 F2FS log). Have to do a normalisation (logic metadata per file operation), can not compare rate numbers probably. We can help with writing part. 
+
+### Niels
+Climate/AI modelling. We can use their traces for the timeseries database. They want to filter part of the data. They look at simple filters. You have traces. Write a small data generator. You have to write a benchmark for this, to evaluate Frogfish. 
+Two options:
+1. if you run out of space, run aggregation.
+2. else on slower medium 
+Should work on both flash and ZNS. We need to discuss how to setup the Msc for this. Add questions:
+Q0: What are domain specific optimisations? 
+LLVM-Xtrace
+
+### Wiebe
+Write-heavy workload for PMEM traces. Filebench. Wiebe looked into a heatmap, and the granularity of the request size.
+MMIO-trace is used to check the number of traces. Average request size is 4KiB. ctFS could not get working. Did step1 in his thesis,
+understanding traces without Varmail. Why run it on the filesystem? We need to look at MMU translation. Need to trace page-level caching as well? ctFS would be nicer than uFS. In 6 months Wiebe will tell us if it is all worth it. 
+
+### Peter-Jan
+Has done magic with DPUs. Multiqueue for virtio-fuse fs is messed up as it only supports one queue.
+As a result only one core and queue can be used on DPU. 
+
+### Zebin FAST:
+Andy Warfield keynote, we should all watch this and know him. Send AI and Ml to Sacheen.
+Shade for AI/climate. The latency paper is important. We should know all FS, all KV. Fisc is interesting for Peter-Jan. PM for wiebe. Remote memory for Animesh. We should know all I/O stack papers. SSD smarthphone papers potentially for GC. 
+
 ## Feb 24th, 2023
 
 ### Zebin
