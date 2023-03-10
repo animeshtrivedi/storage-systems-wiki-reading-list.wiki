@@ -1,5 +1,38 @@
 # Meeting Notes
 
+## Mar 10th, 2023
+
+### Niels
+
+Present proposal for the thesis. Need to discuss some questions. Wednesday meeting with climate. some research on data formats. Not sure where to continue for the indexing stuff. The data is high dimensional, grid data, (coordination x, y + n dimension of time data). question: how to generalize to this domain. Is it possible to optimize that data structure? 
+The data is stored next to metadata, metadata is the entry point. Not sure if it is needed to load all the kv index. They use chunks.
+There are some students working on file format from the system seminar. 
+project idea: performance benchmarking of climate data formats.
+Download data from dutch academy. Use it for benchmarking. Do they provide the raw data or processed data? 
+
+### Peter
+
+Talked to Nvidia, and met with them. Limited early access technical preview. Clean up some code. Add email address. Thesis proposal early in the week. When the queue is full , the driver delays for 1ms and retries, but each request needs sub-ms time. Change the kernel, submit when available, 17s - 1s. The driver is fully interrupt-based, can’t do polling. virt-io fs driver for nvidia. Proposal by next week. Set 2-3 key features to investigate. such as work-load specific optimization. Climate data? (JSON processing on DPU)
+
+File type + traffic, then can different between files on the DPU. Do prioritization in DPU. QoS in DPU. What API should be used to pass the hint, fs f-control? (look rocksDB) File-level differentiation service.
+
+### Weibe 
+
+Presentation, tracing PM in the kernel. Patch MMU trace, such as huge page. Trace the access from virtual address to physical address. 1MB file, seq, -> 15 sec? can track all R/W. Trace and optimization are two different processes. working but not optimal. worse-case solution: only trace small file writes. Do trace at small workload. Loop over small workloads. 
+Check the page allocation policy. 
+Next week, collect some traces, then do benchmarking without running the whole workload. 
+Start a new google doc, and put all updates in it.
+MMU is hardware, and can not easily be traced. Use MMU to lock writes? Flush TLB address every time. Disable all cores, or there will be consistency issues. 
+In-memory databases, MonoDB. 10-years ago. Find papers, PhD thesis in in-memory databases. A paper, how memory is allocated. 
+Target end of April, May for optimizations, June for writing etc. 
+how to collect micro-architecture properties?
+
+### Nick
+
+msF2FS: better data grouping, avoid GC, no sudden performance drop. Some performance drop caused by checkpointing. More checkpointing because of segment summaries. Always buffered io. heatmap: msF2FS individual zones are used more time. If a file is deleted, continue using the zone. Reset the zones where there is no valid data in the zone and reset it when do checkpointing. With rocksDB performance, overwriting, when there is lots of GC, msF2FS is much better. It is possible to plot these things as a timeline.
+
+Plan till next Thursday: finish writing and redo results for some f2fs experiments.
+
 ## Mar 3th, 2023
 
 ### Nick
