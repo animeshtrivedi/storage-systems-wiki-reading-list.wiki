@@ -1,5 +1,13 @@
 # Meeting Notes
 
+## Mar 24th, 2023
+
+### Wiebe
+Project: Implemented sampling support for my PMEM tracing tool (_pmemtrace_) in the kernel. On top of that, developed an easy-to-use CLI application that interacts with pmemtrace through added IOCTL calls, e.g. usage: `sudo pmemtrace --freq 60 --device /dev/ndctl0 "head -c 1M <dev/urandom >/mnt/pmem_emul/randfile.txt"`  Had a quick discussion with Finn (ETH Zurich) about a problem with UFS, got it working. Next step is to replay traces in user space on bare metal DAX-mapped device, already compiled a (preliminary) list of metrics I want to investigate.
+
+Thesis: Written introduction chapter (~80% done), still working on background chapter (~50% done).
+
+
 ## Mar 10th, 2023
 
 ### Niels
