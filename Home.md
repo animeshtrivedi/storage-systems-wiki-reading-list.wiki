@@ -1,5 +1,7 @@
 ## Welcome to the storage-systems wiki!
 
+[[getting-started-with-storage-research]]
+
 [[qemu-setup-commands]]
 
 [[systems-storage-benchmarking]]
