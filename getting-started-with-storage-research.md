@@ -2,7 +2,7 @@ Welcome to the group! Thanks for your interest in joining the research work in t
 
 We broadly work with high-performance, NVMe storage devices and research on how modern storage stack on them should be designed and built. 
 
-## Step 0: understand what is what 
+## Getting started  
 
 Understand storage basics: 
   * https://pages.cs.wisc.edu/~remzi/OSTEP/ (chapters 36, 37, 39, 40, and 44) 
@@ -19,12 +19,16 @@ Do some "hello storage" coding in QEMU (This section needs more specific, step b
   * [setup an NVMe development environment in a VM] follow these instructions: https://qemu-project.gitlab.io/qemu/system/devices/nvme.html 
   * Write a simple file read and write program that can create a file, write it, and then read it. It reports how much times it take to run this setup for 100,000 times. 
 
-### Learn how to interact with a block device, and how to change them 
+## Block devices 
+Learn how to interact with a block device, and how to change them 
 
-### Learn how to install a file system on a block device 
+## File systems 
+Learn how to install a file system on a block device 
 
-### Learn how to benchmark 
+## Applications 
+Learn about common storage applications 
 
-### Learn about common storage applications 
+## Benchmarking 
+What does benchmarking storage stack or applications mean 
 
  
